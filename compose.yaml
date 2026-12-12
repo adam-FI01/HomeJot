@@ -1,0 +1,23 @@
+# HomeJot on a home server. Keep the port on 127.0.0.1 and reach it over HTTPS
+# through Tailscale Serve (or another reverse proxy): the installable web app
+# and offline mode need HTTPS.
+#
+#   docker compose up -d
+#   sudo tailscale serve --bg --https=8444 http://127.0.0.1:8090
+services:
+  homejot:
+    image: ghcr.io/adam-fi01/homejot:latest
+    container_name: homejot
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8090:8080"
+    volumes:
+      # On OpenMediaVault, point this at the appdata shared folder, for example
+      # /srv/dev-disk-by-uuid-.../appdata/homejot:/data
+      - ./data:/data
+    environment:
+      TZ: Etc/UTC
+      # Hour of the nightly backup into /data/backups, and how many to keep.
+      HOMEJOT_BACKUP_HOUR: "3"
+      HOMEJOT_BACKUP_KEEP: "7"
+    mem_limit: 256m
