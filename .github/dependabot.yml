@@ -1,0 +1,91 @@
+# Dependabot keeps every part of HomeJot up to date, once a week, with related
+# packages grouped into one pull request so updates are quick to review.
+#
+#   npm             one lockfile at the root covers the shared, server and web workspaces
+#   docker          the Dockerfile's Node base image (build and runtime stages)
+#   docker-compose  the image in compose.yaml
+#   github-actions  the CI and Docker workflows
+#   cargo           the Tauri desktop app, once desktop/ exists (block below)
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: deps
+      prefix-development: deps-dev
+    groups:
+      # Angular releases its packages together; take them together.
+      angular:
+        patterns: ['@angular/*', '@angular-devkit/*', 'zone.js']
+      editor:
+        patterns: ['@tiptap/*', 'prosemirror-*']
+      # The sync engine runs on both the server and the web app: update both sides at once.
+      sync:
+        patterns: ['yjs', 'y-*', 'lib0', '@hocuspocus/*']
+      server:
+        patterns: ['hono', '@hono/*', 'ws', '@types/ws']
+      build-and-test:
+        patterns: ['esbuild', 'vitest', '@vitest/*', '@playwright/test', 'jsdom', 'prettier', '@types/node']
+      # Everything else, minor and patch only, in one pull request.
+      other:
+        patterns: ['*']
+        update-types: [minor, patch]
+    ignore:
+      # Angular pins a TypeScript range; TypeScript majors come with an Angular major.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      # The Node types follow the Node major in the Dockerfile and .nvmrc.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: deps
+    ignore:
+      # Stay on the Node LTS line; move to the next LTS on purpose (and update .nvmrc).
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: deps
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ['*']
+
+  # The Tauri desktop app (step 3). Uncomment when desktop/src-tauri/Cargo.toml exists;
+  # Dependabot reports an error for a directory that is not there yet.
+  # - package-ecosystem: cargo
+  #   directory: /desktop/src-tauri
+  #   schedule:
+  #     interval: weekly
+  #     day: monday
+  #   commit-message:
+  #     prefix: deps
+  #   groups:
+  #     tauri:
+  #       patterns: ['tauri', 'tauri-*']
+  #     other:
+  #       patterns: ['*']
+  #       update-types: [minor, patch]
