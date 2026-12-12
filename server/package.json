@@ -1,0 +1,29 @@
+{
+  "name": "@homejot/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --watch",
+    "start": "node dist/main.js",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hocuspocus/extension-database": "^4.10.0",
+    "@hocuspocus/server": "^4.10.0",
+    "@hono/node-server": "^2.1.11",
+    "hono": "^5.0.1",
+    "ws": "^8.23.2",
+    "y-protocols": "^1.0.6",
+    "yjs": "^13.6.33"
+  },
+  "devDependencies": {
+    "@hocuspocus/provider": "^4.10.0",
+    "@homejot/shared": "*",
+    "@types/node": "^26.0.0",
+    "@types/ws": "^8.18.0",
+    "esbuild": "^0.28.2"
+  }
+}
