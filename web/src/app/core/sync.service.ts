@@ -79,8 +79,8 @@ export class SyncService {
   readonly signedOut = signal(false);
 
   readonly state = computed<SyncState>(() => {
-    if (this.connection() === 'connected') return this.waiting() > 0 ? 'syncing' : 'synced';
     if (!this.online()) return 'offline';
+    if (this.connection() === 'connected') return this.waiting() > 0 ? 'syncing' : 'synced';
     return this.connection() === 'connecting' && this.waiting() === 0 ? 'syncing' : 'unreachable';
   });
 
@@ -144,7 +144,11 @@ export class SyncService {
       this.online.set(true);
       void this.socket?.connect();
     };
-    const onOffline = () => this.online.set(false);
+    // Drop the socket as soon as the device goes offline instead of waiting for it to time out.
+    const onOffline = () => {
+      this.online.set(false);
+      this.socket?.disconnect();
+    };
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
     this.cleanups.push(() => {
