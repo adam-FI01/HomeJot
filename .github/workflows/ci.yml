@@ -1,10 +1,10 @@
 name: CI
 
-# Type checks, unit tests, the production build and the end-to-end tests,
-# on every pull request and on main.
+# Type checks, unit tests, the production build and the end-to-end tests.
+# Runs on pull requests only: every change reaches qa and main through a PR,
+# so running the same tests again after the merge would only spend Actions
+# minutes. Use "Run workflow" to run it by hand.
 on:
-  push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -13,10 +13,11 @@ permissions:
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 jobs:
   test:
+    name: Test and build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
