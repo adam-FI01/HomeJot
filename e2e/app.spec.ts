@@ -102,6 +102,39 @@ test('quick view finds a note and opens it', async ({ browser }) => {
   await context.close();
 });
 
+test('a deleted note can be restored from Recently deleted, or deleted for good', async ({ browser }) => {
+  const { page, context } = await newDevice(browser);
+  const deleted = page.locator('.side-link', { hasText: 'Recently deleted' });
+  const deleteNote = async () => {
+    await page.click('button[aria-label="More"]');
+    await page.locator('.menu-item', { hasText: 'Delete note' }).click();
+  };
+  await page.locator('.tree-link', { hasText: 'Home server' }).click();
+  await newNote(page, 'Old shopping list', 'Milk, eggs');
+  await deleteNote();
+  await expect(page.locator('.note-row', { hasText: 'Old shopping list' })).toHaveCount(0);
+
+  await deleted.click();
+  await expect(page.locator('.list-title')).toHaveText('Recently deleted');
+  await page.locator('.note-row', { hasText: 'Old shopping list' }).click();
+  await expect(page.locator('.deleted-banner')).toBeVisible();
+  await page.locator('.deleted-banner button', { hasText: 'Restore' }).click();
+  await expect(page.locator('.deleted-banner')).toHaveCount(0);
+  await page.locator('.tree-link', { hasText: 'Home server' }).click();
+  await expect(page.locator('.note-row', { hasText: 'Old shopping list' })).toHaveCount(1);
+
+  await page.locator('.note-row', { hasText: 'Old shopping list' }).click();
+  await deleteNote();
+  await deleted.click();
+  await page.locator('.note-row', { hasText: 'Old shopping list' }).click();
+  await page.click('button[aria-label="More"]');
+  await page.locator('.menu-item', { hasText: 'Delete now' }).click();
+  await expect(page.locator('.note-row')).toHaveCount(0);
+  await expect(page.getByText('Nothing in Recently deleted.')).toBeVisible();
+  await expect(page.locator('.sync-status')).toHaveAttribute('data-state', 'synced', { timeout: 10_000 });
+  await context.close();
+});
+
 for (const [name, width, height] of [
   ['phone', 390, 844],
   ['tablet', 800, 1000],

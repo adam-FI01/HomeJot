@@ -48,7 +48,7 @@ All clips are recorded from the running app with made-up notes.
 
 ## Install
 
-You need a computer that's always on, such as a Raspberry Pi 4 or newer, with [Docker](https://docs.docker.com/get-started/get-docker/).
+You need a computer that's always on, such as a Raspberry Pi 4 or newer, with [Docker](https://docs.docker.com/get-started/get-docker/). On a Raspberry Pi with OpenMediaVault, follow the [step-by-step Raspberry Pi guide](docs/raspberry-pi.md) instead.
 
 1. Download [`compose.yaml`](compose.yaml) into a folder, make a `data` folder next to it that HomeJot can write to, and start HomeJot:
 
@@ -74,6 +74,10 @@ Your notes and the nightly backups are in the `data` folder next to `compose.yam
 ```bash
 docker compose pull && docker compose up -d
 ```
+
+### Backups
+
+Every night HomeJot saves a copy of your notes in `data/backups` and keeps the last 7. To bring one back, see [restoring a backup](docs/raspberry-pi.md#backups).
 
 ## Roadmap
 
