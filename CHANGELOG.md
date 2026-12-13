@@ -20,4 +20,6 @@ The first version: the web app and server.
 - **Recently deleted** for 30 days, and nightly backups into `/data/backups`.
 - **Sign-in** with one account and per-device sign-out from Settings.
 - **Installable web app** that works offline.
-- One multi-arch container image (`linux/amd64`, `linux/arm64`) that idles at about 20 MB of memory.
+- One multi-arch container image (`linux/amd64`, `linux/arm64`) that idles at about 20 MB of memory. Every published
+  image is started on both architectures before release.
+- A [Raspberry Pi install guide](docs/raspberry-pi.md), including how to restore a backup.
