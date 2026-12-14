@@ -5,6 +5,13 @@ version may need you to do something when upgrading; minor and patch versions ne
 
 ## [Unreleased]
 
+### Added
+
+- **Import from Joplin** in Settings. Pick a `.jex` export (or a Markdown export folder) and see what will come across
+  before anything is saved. Notebooks become folders at any depth, tags become hashtags, checklists, tables and code
+  come across, and created and updated dates are kept. Importing the same export again skips notes already imported.
+  Pictures and attachments show as a placeholder until HomeJot can store attachments.
+
 ## [1.0.0] - 2026-12-14
 
 The first version: the web app and server. See the [Raspberry Pi guide](https://github.com/adam-FI01/homejot/blob/main/docs/raspberry-pi.md) to install it.
