@@ -3,12 +3,14 @@ import type { Server } from 'node:http';
 import { join } from 'node:path';
 import { Auth } from './auth';
 import { loadConfig, type Config } from './config';
+import { DataDirError, checkDataDir } from './data-dir';
 import { createApp } from './http';
 import { startJobs } from './jobs';
 import { Store } from './store';
 import { SYNC_PATH, createSync } from './sync';
 
 export async function start(config: Config, opts: { jobs?: boolean } = {}) {
+  if (config.dataDir !== ':memory:') checkDataDir(config.dataDir);
   const store = new Store(config.dataDir === ':memory:' ? ':memory:' : join(config.dataDir, 'homejot.db'));
   const auth = new Auth(store);
   const sync = createSync(store, auth);
@@ -38,7 +40,14 @@ export async function start(config: Config, opts: { jobs?: boolean } = {}) {
 // Run when started directly (node dist/main.js), not when imported by tests.
 if (import.meta.url === `file://${process.argv[1]}`) {
   const config = loadConfig();
-  const running = await start(config);
+  let running: Awaited<ReturnType<typeof start>>;
+  try {
+    running = await start(config);
+  } catch (err) {
+    if (!(err instanceof DataDirError)) throw err;
+    console.error(err.message);
+    process.exit(1);
+  }
   const address = running.server.address();
   const port = typeof address === 'object' && address ? address.port : config.port;
   console.log(`HomeJot ${config.version} listening on http://${config.host}:${port} (data in ${config.dataDir})`);
