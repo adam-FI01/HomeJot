@@ -63,6 +63,8 @@ You need a computer that's always on, such as a Raspberry Pi 4 or newer, with [D
    sudo tailscale serve --bg --https=8444 http://127.0.0.1:8090
    ```
 
+   HomeJot uses port 8090 on your computer. If another app already has it, change `8090` in `compose.yaml` and in this command to a free port.
+
 3. Open `https://<your-computer>.<your-tailnet>.ts.net:8444`. The first time, you create your account. On every other device, open the same address and sign in.
 
 To install it as an app: in Safari on an iPhone, tap Share › Add to Home Screen. In Chrome or Edge on a computer, click the install icon in the address bar.
