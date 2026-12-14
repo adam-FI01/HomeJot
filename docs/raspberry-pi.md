@@ -4,27 +4,35 @@ A step-by-step guide for a Raspberry Pi 4 or 5 running [OpenMediaVault](https://
 
 HomeJot is light. It idles at about 20 MB of memory, and the compose file caps it at 256 MB, so it sits comfortably next to apps like Immich and Vaultwarden on a 4 GB Pi.
 
-## 1. Make a folder for the data, owned by user 1000
+## 1. Make a shared folder for the data, owned by user 1000
 
 > [!IMPORTANT]
 > HomeJot runs as user **1000**, not root, so it can only save notes in a folder that user owns. Skip the `chown` line and HomeJot stops at startup with "can't write to its data folder".
 
-Create a folder for HomeJot inside the shared folder where your apps keep their data (often called `appdata`), and give it to user 1000:
+In OpenMediaVault, go to **Storage › Shared Folders**, click **+**, and create a shared folder:
+
+- **Name:** `homejot`
+- **File system:** your data drive, not the SD card
+- **Relative path:** `homejot/`
+
+Save, then copy its full path from the **Absolute Path** column. It looks like `/srv/dev-disk-by-uuid-1a2b3c4d-…/homejot`. Give it to user 1000:
 
 ```bash
-sudo mkdir -p /srv/dev-disk-by-uuid-XXXX/appdata/homejot
-sudo chown -R 1000:1000 /srv/dev-disk-by-uuid-XXXX/appdata/homejot
+sudo chown -R 1000:1000 /srv/dev-disk-by-uuid-<your-drive-id>/homejot
 ```
 
-Replace the path with your own. **Storage › Shared Folders** in OpenMediaVault shows where each shared folder lives.
+> [!WARNING]
+> `<your-drive-id>` is a placeholder, not part of the path. Paste the real path from the Absolute Path column. If a path doesn't exist, Docker quietly creates it on the SD card, and your notes end up there instead of on the data drive. `ls /srv` lists the real `dev-disk-by-uuid-…` folders.
+
+**Back it up with the rest of your data.** If you use the Rsnapshot plugin (**Services › Rsnapshot**), add a job with the `homejot` shared folder as the source and your backup shared folder as the target. Rsnapshot then copies the notes and HomeJot's own nightly backups to another place on its schedule.
 
 ## 2. Add the compose file
 
-In OpenMediaVault, go to **Services › Compose › Files**, add a new file named `homejot`, and paste in [`compose.yaml`](../compose.yaml). Change the volume line to the folder from step 1:
+In OpenMediaVault, go to **Services › Compose › Files**, add a new file named `homejot`, and paste in [`compose.yaml`](../compose.yaml). Change the volume line to the Absolute Path from step 1, keeping `:/data` at the end:
 
 ```yaml
     volumes:
-      - /srv/dev-disk-by-uuid-XXXX/appdata/homejot:/data
+      - /srv/dev-disk-by-uuid-<your-drive-id>/homejot:/data
 ```
 
 Set `TZ` to your time zone (for example `America/New_York`) so the nightly backup runs at night.
@@ -93,7 +101,7 @@ To restore one, stop HomeJot, put the backup in place of `homejot.db`, and start
 
 ```bash
 docker stop homejot
-cd /srv/dev-disk-by-uuid-XXXX/appdata/homejot
+cd /srv/dev-disk-by-uuid-<your-drive-id>/homejot
 sudo cp homejot.db homejot.db.before-restore   # just in case
 sudo cp backups/homejot-2026-12-12.db homejot.db
 sudo rm -f homejot.db-wal homejot.db-shm
@@ -108,6 +116,7 @@ Your devices keep their own copy of your notes. When they reconnect, they send b
 | What you see | What it means |
 | --- | --- |
 | `HomeJot can't write to its data folder` or `unable to open database file` in the logs | The data folder isn't owned by user 1000. Run `sudo chown -R 1000:1000` on the folder from step 1, then start HomeJot again. |
+| Notes vanish after the SD card is replaced, or the data drive's `homejot` folder is empty | The volume path in the compose file didn't match a real folder, so Docker made one on the SD card. Stop HomeJot, copy that folder's contents to the shared folder from step 1, fix the path, run the `chown`, and start it again. |
 | `Bind for 127.0.0.1:8090 failed: port is already allocated` | Another app uses that port. Pick another in step 2, and use it in step 3. |
 | `Your kernel does not support memory limit capabilities` | Harmless. Raspberry Pi OS turns memory limits off by default, so Docker ignores `mem_limit`; HomeJot still runs and stays small. To turn limits on, add `cgroup_enable=memory cgroup_memory=1` to the end of the line in `/boot/firmware/cmdline.txt` (`/boot/cmdline.txt` on older systems) and restart the Pi. |
 | The page loads but the app won't install, or doesn't work offline | It needs the HTTPS address from step 3, not `http://`. |

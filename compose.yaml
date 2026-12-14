@@ -12,8 +12,11 @@ services:
     ports:
       - "127.0.0.1:8090:8080"
     volumes:
-      # On OpenMediaVault, point this at the appdata shared folder, for example
-      # /srv/dev-disk-by-uuid-.../appdata/homejot:/data
+      # On OpenMediaVault, make a "homejot" shared folder on the data drive and
+      # use its Absolute Path (Storage > Shared Folders), for example
+      #   /srv/dev-disk-by-uuid-1a2b3c4d-.../homejot:/data
+      # Use the real path: a path that doesn't exist is created on the SD card.
+      # The folder must belong to user 1000: sudo chown -R 1000:1000 <folder>
       - ./data:/data
     environment:
       TZ: Etc/UTC
