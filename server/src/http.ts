@@ -17,6 +17,9 @@ import {
 import type { Config } from './config';
 import type { Store } from './store';
 import type { Sync } from './sync';
+import { Importer } from './import/importer';
+import { ImportError } from './import/joplin';
+import { TarError } from './import/tar';
 
 type Env = { Variables: { session: Session } };
 
@@ -38,6 +41,7 @@ async function body(c: Context): Promise<Record<string, unknown>> {
 export function createApp(config: Config, store: Store, auth: Auth, sync: Sync | null) {
   const app = new Hono<Env>();
   const throttle = new LoginThrottle();
+  const importer = sync ? new Importer(sync) : null;
 
   app.use('/api/*', async (c, next) => {
     await next();
@@ -112,6 +116,7 @@ export function createApp(config: Config, store: Store, auth: Auth, sync: Sync |
   app.use('/api/search', requireSession);
   app.use('/api/auth/logout', requireSession);
   app.use('/api/auth/password', requireSession);
+  app.use('/api/import/*', requireSession);
 
   app.get('/api/me', (c) => {
     const user = store.userById(c.get('session').userId);
@@ -157,6 +162,28 @@ export function createApp(config: Config, store: Store, auth: Auth, sync: Sync |
   app.get('/api/search', (c) => {
     const q = c.req.query('q') ?? '';
     return c.json(store.search(c.get('session').userId, q));
+  });
+
+  // ---- Import from Joplin -------------------------------------------------------
+  // The body is the export as a tar (a .jex file as is, or a Markdown export folder
+  // packed by the web app). It is read as it arrives; attachments are not kept.
+
+  app.post('/api/import/joplin/preview', async (c) => {
+    if (!importer || !c.req.raw.body) return c.json({ error: 'Choose a Joplin export to import.' }, 400);
+    try {
+      const preview = await importer.preview(c.get('session').userId, c.req.raw.body);
+      return c.json(preview);
+    } catch (err) {
+      if (err instanceof ImportError || err instanceof TarError) return c.json({ error: err.message }, 400);
+      throw err;
+    }
+  });
+
+  app.post('/api/import/joplin/:id', async (c) => {
+    if (!importer) return c.json({ error: 'Import is not available.' }, 400);
+    const result = await importer.run(c.get('session').userId, c.req.param('id'));
+    if (!result) return c.json({ error: 'This preview has expired. Choose the file again.' }, 404);
+    return c.json(result);
   });
 
   app.all('/api/*', (c) => c.json({ error: 'Not found.' }, 404));
