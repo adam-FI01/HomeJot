@@ -101,7 +101,7 @@ function convertBlock(token: Token, state: State): PMNode[] {
       return [];
     case 'heading': {
       const t = token as Tokens.Heading;
-      if (t.depth > MAX_HEADING) state.warnings.add(`Headings smaller than level ${MAX_HEADING} became level ${MAX_HEADING}.`);
+      if (t.depth > MAX_HEADING) state.warnings.add('Headings below level 3 became small headings.');
       return [heading(Math.min(t.depth, MAX_HEADING), convertInline(t.tokens, [], state))];
     }
     case 'paragraph':

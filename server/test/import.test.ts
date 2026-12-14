@@ -8,7 +8,8 @@ import { noteSchemaExtensions } from '@homejot/shared/editor';
 import { readExport, unserializeItem, frontMatter } from '../src/import/joplin';
 import { markdownToNote, type PMNode } from '../src/import/markdown';
 import { hashtags } from '../src/import/importer';
-import { TarReader, writeTar } from '../src/import/tar';
+import { writeTar } from '@homejot/shared';
+import { TarReader } from '../src/import/tar';
 import { IDS, MEETING_BODY, sampleJex, sampleMarkdownTar } from './fixtures/joplin';
 import { TestClient, removeDir, setup, startServer, synced, waitFor } from './helpers';
 
@@ -96,7 +97,7 @@ describe('Markdown to note', () => {
     expect(attachments).toEqual(['whiteboard.png']);
     // A link to a note that is not in the export stays as its text.
     expect(text).not.toContain(`:/${IDS.groceries}`);
-    expect(warnings.join(' ')).toMatch(/level 3/);
+    expect(warnings.join(' ')).toMatch(/small headings/);
     // Tags are a line of hashtags at the end, which is also the paragraph the editor keeps last.
     expect(doc.content!.at(-1)).toMatchObject({ type: 'paragraph', content: [{ text: '#important' }] });
   });
@@ -277,5 +278,17 @@ describe('import API', () => {
     expect(expired.status).toBe(404);
     const anon = await upload(s.url, 'wrong', '/api/import/joplin/preview', sampleJex());
     expect(anon.status).toBe(401);
+  });
+});
+
+describe('tar writer', () => {
+  it('keeps long and non-English paths through a pax header', () => {
+    const long = `Notebook/${'Sub notebook with a long name/'.repeat(5)}Café ☕ notes.md`;
+    const tar = writeTar([{ path: long, data: 'hi' }, { path: 'short.md', data: 'yo' }]);
+    const got: string[] = [];
+    const reader = new TarReader(() => true, (f) => got.push(`${f.path}=${new TextDecoder().decode(f.data)}`));
+    reader.push(tar);
+    reader.end();
+    expect(got).toEqual([`${long}=hi`, 'short.md=yo']);
   });
 });

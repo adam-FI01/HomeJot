@@ -107,36 +107,6 @@ export class TarReader {
   }
 }
 
-/** Writes a tar file in memory. Used by tests and by nothing that handles large files. */
-export function writeTar(files: { path: string; data: Uint8Array | string; mtime?: number }[]): Uint8Array {
-  const parts: Uint8Array[] = [];
-  const enc = new TextEncoder();
-  for (const f of files) {
-    const data = typeof f.data === 'string' ? enc.encode(f.data) : f.data;
-    const header = new Uint8Array(BLOCK);
-    const name = enc.encode(f.path);
-    if (name.length > 100) throw new Error('path too long for this simple writer');
-    header.set(name, 0);
-    header.set(enc.encode('0000644\0'), 100);
-    header.set(enc.encode('0000000\0'), 108);
-    header.set(enc.encode('0000000\0'), 116);
-    header.set(enc.encode(data.length.toString(8).padStart(11, '0') + '\0'), 124);
-    header.set(enc.encode(Math.floor((f.mtime ?? 0) / 1000).toString(8).padStart(11, '0') + '\0'), 136);
-    header[156] = 48;
-    header.set(enc.encode('ustar\0'), 257);
-    header.set(enc.encode('00'), 263);
-    header.fill(32, 148, 156);
-    let sum = 0;
-    for (const b of header) sum += b;
-    header.set(enc.encode(sum.toString(8).padStart(6, '0') + '\0 '), 148);
-    parts.push(header, data);
-    const pad = (BLOCK - (data.length % BLOCK)) % BLOCK;
-    if (pad) parts.push(new Uint8Array(pad));
-  }
-  parts.push(new Uint8Array(BLOCK * 2));
-  return concat(parts);
-}
-
 function concat(parts: Uint8Array[]): Uint8Array {
   let length = 0;
   for (const p of parts) length += p.length;

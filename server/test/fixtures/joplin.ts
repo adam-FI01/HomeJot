@@ -1,4 +1,4 @@
-import { writeTar } from '../../src/import/tar';
+import { writeTar } from '@homejot/shared';
 
 /**
  * A small, made-up Joplin export, written the way Joplin writes a .jex file:

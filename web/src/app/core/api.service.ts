@@ -37,22 +37,43 @@ export class ApiService {
   }
 
   async request<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+    return this.send<T>(path, {
+      method: init.method ?? (init.body === undefined ? 'GET' : 'POST'),
+      headers: init.body === undefined ? {} : { 'content-type': 'application/json' },
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    });
+  }
+
+  /** Sends a file as the request body, such as a Joplin export. */
+  async upload<T>(path: string, file: Blob): Promise<T> {
+    return this.send<T>(path, {
+      method: 'POST',
+      headers: { 'content-type': file.type || 'application/octet-stream' },
+      body: file,
+    });
+  }
+
+  private async send<T>(
+    path: string,
+    init: { method: string; headers: Record<string, string>; body?: BodyInit },
+  ): Promise<T> {
     let res: Response;
     try {
       res = await fetch(this.baseUrl + path, {
-        method: init.method ?? (init.body === undefined ? 'GET' : 'POST'),
+        method: init.method,
         headers: {
-          ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
+          ...init.headers,
           ...(this.token ? { authorization: `Bearer ${this.token}` } : {}),
         },
-        body: init.body === undefined ? undefined : JSON.stringify(init.body),
+        body: init.body,
       });
     } catch {
       throw new ApiFailure(0, "Can't reach the server. Check the connection and try again.");
     }
     if (res.status === 204) return undefined as T;
     const data = (await res.json().catch(() => null)) as (T & Partial<ApiError>) | null;
-    if (!res.ok) throw new ApiFailure(res.status, data?.error || `The server answered ${res.status}.`);
+    if (!res.ok)
+      throw new ApiFailure(res.status, data?.error || `The server answered ${res.status}.`);
     return data as T;
   }
 }
