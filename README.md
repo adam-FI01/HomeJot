@@ -1,81 +1,96 @@
 # HomeJot
 
-Your notes, on your own server. HomeJot feels like Apple Notes, runs as one
-small container on a home server (it idles at about 20 MB of memory), and
-syncs reliably to every device: edits are saved on the device first and merge
-automatically through the server, so two offline edits to the same note both
-survive. There is no conflicts folder.
+[![CI](https://github.com/adam-FI01/homejot/actions/workflows/ci.yml/badge.svg)](https://github.com/adam-FI01/homejot/actions/workflows/ci.yml)
+[![Docker image](https://github.com/adam-FI01/homejot/actions/workflows/docker.yml/badge.svg)](https://github.com/adam-FI01/homejot/actions/workflows/docker.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-- Folders inside folders, shown as a tree
-- Rich text with Markdown shortcuts, checklists whose done items sink to the bottom, tables
-- Seven Finder-style color labels you can rename, plus optional `#hashtags`
-- Quick view: press Ctrl+K (⌘K on a Mac), type, read, tick, Esc
-- System, Light or Dark appearance
-- Recently deleted for 30 days, nightly backups
-- Installable web app that works offline, on phone, tablet, laptop and wide screens
+<p align="center"><strong>Your notes, on your own server, on every device.</strong></p>
 
-## Run it
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/laptop-dark.png">
+  <img src="docs/img/laptop-light.png" alt="HomeJot on a laptop: folders, color labels and hashtags on the left, a list of notes, and a note with a checklist" width="100%">
+</picture>
 
-```sh
-docker run -d --name homejot -p 127.0.0.1:8090:8080 -v ./homejot-data:/data ghcr.io/adam-fi01/homejot:latest
+HomeJot is a notes app in the spirit of Apple Notes that you run yourself, on a Raspberry Pi or any computer at home. Your notes stay on your own hardware, and every device you sign in on stays in sync, even if it was offline for a while. There's nothing to set up on each device: open it, sign in, done.
+
+> **Status:** works day to day in the browser, and installs as an app on phones and computers. Desktop apps and an import from Joplin are coming.
+
+## What it does
+
+- **Works like an app, even offline.** Add HomeJot to your home screen or dock. Write on the train or in a dead zone; your changes are sent when you're back online.
+- **Sync you don't have to think about.** Edit the same note on two devices, even both offline, and both changes are kept. There are no conflict copies to sort out. A small dot tells you when everything is saved.
+- **Folders inside folders.** Keep things tidy with a folder tree as deep as you like.
+- **Checklists, headings and tables.** Ticked items move to the bottom. Markdown shortcuts work as you type.
+- **Color labels.** Seven colors like the ones in Finder. Rename them, give a note several, and see every note with a color in one tap.
+- **Hashtags.** Type `#recipes` anywhere in a note and it shows up in the sidebar.
+- **Quick view.** Press Ctrl+K (⌘K on a Mac), type a few letters, and the note is there. Read it, tick a box, press Esc.
+- **Search** through every note.
+- **Light, dark, or follow your device.** On phone, tablet, laptop and big screens.
+- **Undo a delete.** Deleted notes wait 30 days in Recently deleted.
+- **Backed up every night.** HomeJot keeps a copy of your notes from each of the last 7 nights.
+
+## See it in action
+
+All clips are recorded from the running app with made-up notes.
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/gifs/write-a-note.gif" alt="Writing a new note with a checklist on a phone, and ticking an item so it moves to the bottom" width="300"><br><b>Write a note</b><br>The first line is the title. Type <code>[ ]</code> to start a checklist; ticked items sink to the bottom.</td>
+    <td align="center" width="50%"><img src="docs/gifs/organize.gif" alt="Adding a folder, showing every red note, then every note tagged #pi, in dark mode on a phone" width="300"><br><b>Folders, colors and hashtags</b><br>Add a folder, tap a color to see every note with it, or tap a hashtag.</td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="docs/gifs/quick-view.gif" alt="Pressing Ctrl+K, typing to find a note, previewing it, and opening another one" width="800"><br><b>Quick view</b><br>Ctrl+K, type, and read. Enter opens the note; Esc takes you back to what you were doing.</td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="docs/gifs/sync.gif" alt="A laptop and a phone with the same note open. Typing on the laptop appears on the phone. Both go offline, each makes a change, and both changes appear on both once they reconnect" width="850"><br><b>Every device in sync</b><br>Typing on the laptop shows up on the phone. Then both go offline: the phone renames the note and the laptop ticks a box. When they reconnect, both changes are on both.</td>
+  </tr>
+</table>
+
+## Install
+
+You need a computer that's always on, such as a Raspberry Pi 4 or newer, with [Docker](https://docs.docker.com/get-started/get-docker/). On a Raspberry Pi with OpenMediaVault, follow the [step-by-step Raspberry Pi guide](docs/raspberry-pi.md) instead.
+
+1. Download [`compose.yaml`](compose.yaml) into a folder, make a `data` folder next to it that HomeJot can write to, and start HomeJot:
+
+   ```bash
+   mkdir data && sudo chown 1000:1000 data
+   docker compose up -d
+   ```
+
+2. Give it a secure (HTTPS) address. Phones only allow offline use and installing the app over HTTPS. If you use [Tailscale](https://tailscale.com), one command does it:
+
+   ```bash
+   sudo tailscale serve --bg --https=8444 http://127.0.0.1:8090
+   ```
+
+   HomeJot uses port 8090 on your computer. If another app already has it, change `8090` in `compose.yaml` and in this command to a free port.
+
+3. Open `https://<your-computer>.<your-tailnet>.ts.net:8444`. The first time, you create your account. On every other device, open the same address and sign in.
+
+To install it as an app: in Safari on an iPhone, tap Share › Add to Home Screen. In Chrome or Edge on a computer, click the install icon in the address bar.
+
+Your notes and the nightly backups are in the `data` folder next to `compose.yaml`. To move HomeJot to another computer, copy that folder.
+
+### Updating
+
+```bash
+docker compose pull && docker compose up -d
 ```
 
-or with [compose.yaml](compose.yaml): `docker compose up -d`. The image is built
-for `linux/amd64` and `linux/arm64` (Raspberry Pi 4 and up).
+### Backups
 
-Open the app and create the account on the first visit. Each device then signs
-in with the same username and password; Settings lists the devices and can sign
-one out.
+Every night HomeJot saves a copy of your notes in `data/backups` and keeps the last 7. To bring one back, see [restoring a backup](docs/raspberry-pi.md#backups).
 
-**Use HTTPS.** Offline mode and installing the app on a phone need a secure
-connection. With Tailscale, for example:
+## Roadmap
 
-```sh
-sudo tailscale serve --bg --https=8444 http://127.0.0.1:8090
-```
+- [x] Web app and server: folders, rich text, colors, hashtags, quick view, search, backups
+- [ ] First release
+- [ ] Desktop apps for Mac, Windows and Linux
+- [ ] Import from Joplin
 
-All data lives in `/data`: `homejot.db` (SQLite) and `backups/`, one copy per
-night (the last 7 are kept). Copy the folder to move HomeJot to another machine.
+## For developers
 
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `HOMEJOT_PORT` | `8080` | Port inside the container |
-| `HOMEJOT_DATA_DIR` | `/data` | Database and backups |
-| `HOMEJOT_BACKUP_HOUR` | `3` | Hour of the nightly backup, in the container's `TZ` |
-| `HOMEJOT_BACKUP_KEEP` | `7` | Nightly backups to keep (0 turns them off) |
-
-## How sync works
-
-Each note is a [Yjs](https://yjs.dev) document, and a small per-user index
-document holds the folder tree, note titles, colors and pins. The web app keeps
-every document in IndexedDB and edits it there, then sends small updates over
-one WebSocket to the server ([Hocuspocus](https://tiptap.dev/docs/hocuspocus)),
-which merges them and stores the result in SQLite. Notes with changes the
-server has not confirmed are remembered across reloads and sent when the device
-is back online. The dot at the bottom of the sidebar always says where things
-stand: Synced, Syncing, Offline (n changes waiting) or Can't reach server.
-
-## Develop
-
-Needs Node 26.
-
-```sh
-npm install
-npm run dev:server   # API and sync on :8080, rebuilds on change
-npm run dev:web      # Angular on :4200, proxies /api and /sync to :8080
-npm test             # shared, server and web unit tests
-npm run build && npm run e2e   # end-to-end tests against the built app
-```
-
-| Folder | What |
-| --- | --- |
-| `shared/` | Note model and sync types used by the server and the apps |
-| `server/` | Node server: sign-in, Yjs sync, SQLite, search, backups |
-| `web/` | Angular PWA with the TipTap editor |
-| `e2e/` | Playwright tests, including two devices editing offline |
-
-Dependabot updates npm packages, the Docker base image, the compose file and
-the GitHub Actions weekly, in grouped pull requests.
+Settings, the tech stack, how sync works, the development setup, the API, and how branches and releases work are in [docs/technical.md](docs/technical.md).
 
 ## License
 

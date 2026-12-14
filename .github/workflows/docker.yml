@@ -3,6 +3,7 @@ name: Docker image
 # Pull requests: a quick amd64-only build to prove the Dockerfile works. Nothing is pushed.
 # Push to main: the amd64 + arm64 build, published to GHCR as latest and sha-xxxxxxx.
 # A version tag (v1.2.3) on main: the same build, also tagged 1.2.3 and 1.2.
+# The job is called "image" in every case because it is a required check.
 on:
   push:
     branches: [main]
@@ -26,6 +27,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # Releases come only from main: refuse a version tag on any other commit.
+      - name: Check the tag is on main
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
 
       # arm64 (Raspberry Pi) is only built for the publish.
       - uses: docker/setup-qemu-action@v4
@@ -53,13 +61,39 @@ jobs:
             type=sha,format=short
 
       - name: Build (push only from main and version tags)
+        id: build
         uses: docker/build-push-action@v7
         with:
           context: .
           platforms: ${{ env.PUBLISH == 'true' && 'linux/amd64,linux/arm64' || 'linux/amd64' }}
           push: ${{ env.PUBLISH == 'true' }}
+          # Pull requests load the amd64 image locally for the smoke test below.
+          load: ${{ env.PUBLISH != 'true' }}
           build-args: HOMEJOT_VERSION=${{ steps.meta.outputs.version }}
-          tags: ${{ steps.meta.outputs.tags }}
+          tags: ${{ env.PUBLISH == 'true' && steps.meta.outputs.tags || 'homejot:smoke-test' }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # Start the image and wait for /api/health. For a publish this runs the
+      # pushed image on both architectures (arm64 under QEMU), so an image that
+      # can't start on a Raspberry Pi is caught right away.
+      - name: Smoke test
+        env:
+          IMAGE_REF: ${{ env.PUBLISH == 'true' && format('ghcr.io/adam-fi01/homejot@{0}', steps.build.outputs.digest) || 'homejot:smoke-test' }}
+          PLATFORMS: ${{ env.PUBLISH == 'true' && 'linux/amd64 linux/arm64' || 'linux/amd64' }}
+        run: |
+          for platform in $PLATFORMS; do
+            echo "::group::$platform"
+            docker run -d --name smoke --platform "$platform" -p 127.0.0.1:8080:8080 "$IMAGE_REF"
+            ok=""
+            for i in $(seq 1 60); do
+              if curl -sf http://127.0.0.1:8080/api/health | grep -q '"ok":true'; then ok=yes; break; fi
+              sleep 2
+            done
+            docker exec smoke uname -m
+            docker logs smoke
+            docker rm -f smoke
+            echo "::endgroup::"
+            [ -n "$ok" ] || { echo "::error::The $platform image did not answer /api/health"; exit 1; }
+          done

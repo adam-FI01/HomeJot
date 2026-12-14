@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { existsSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { IndexDoc, DEFAULT_FOLDER_ID, indexDocName, noteDocName } from '@homejot/shared';
 import { backupNow, purgeExpiredNotes } from '../src/jobs';
 import {
@@ -143,6 +145,43 @@ describe('sync', () => {
 
     const file = backupNow(s.store, { ...baseConfig(s.dataDir) });
     expect(file && existsSync(file)).toBe(true);
+  });
+
+  it('restores from a nightly backup: sign-in, folders and notes come back', async () => {
+    const s = await startServer();
+    cleanup.push(() => removeDir(s.dataDir));
+    const { token, user } = await setup(s.url);
+    const c = new TestClient(s.url, token);
+    const index = c.open(indexDocName(user.id));
+    const note = c.open(noteDocName(user.id, 'kept'));
+    await Promise.all([synced(index), synced(note)]);
+    const idx = new IndexDoc(index.document);
+    idx.ensureDefaults();
+    idx.createNote(DEFAULT_FOLDER_ID, 1, 'kept');
+    writeParagraph(note.document, 'Worth keeping');
+    await Promise.all([synced(index), synced(note)]);
+    await waitFor(() => s.store.search(user.id, 'keeping').length === 1);
+    const file = backupNow(s.store, baseConfig(s.dataDir))!;
+    c.destroy();
+    await s.stop();
+
+    // The restore steps from the docs: put the backup in place of homejot.db and start.
+    const restored = mkdtempSync(join(tmpdir(), 'homejot-restore-'));
+    cleanup.push(() => removeDir(restored));
+    copyFileSync(file, join(restored, 'homejot.db'));
+    const r = await server(restored);
+    const login = await api<{ token: string }>(r.url, '/api/auth/login', {
+      body: { username: 'darb', password: 'correct horse', deviceName: 'After restore' },
+    });
+    expect(login.status).toBe(200);
+    expect(r.store.search(user.id, 'keeping')).toHaveLength(1);
+
+    const d = client(r, login.body.token);
+    const index2 = d.open(indexDocName(user.id));
+    const note2 = d.open(noteDocName(user.id, 'kept'));
+    await Promise.all([synced(index2), synced(note2)]);
+    expect(new IndexDoc(index2.document).getNote('kept')).not.toBeNull();
+    expect(paragraphs(note2.document)).toContain('Worth keeping');
   });
 });
 
