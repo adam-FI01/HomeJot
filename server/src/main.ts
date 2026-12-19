@@ -2,6 +2,7 @@ import { createAdaptorServer } from '@hono/node-server';
 import type { Server } from 'node:http';
 import { join } from 'node:path';
 import { Auth } from './auth';
+import { runCli } from './cli';
 import { loadConfig, type Config } from './config';
 import { DataDirError, checkDataDir } from './data-dir';
 import { createApp } from './http';
@@ -38,7 +39,17 @@ export async function start(config: Config, opts: { jobs?: boolean } = {}) {
 }
 
 // Run when started directly (node dist/main.js), not when imported by tests.
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.url === `file://${process.argv[1]}` && process.argv.length > 2) {
+  // A command such as reset-password, run next to (or instead of) the server.
+  const config = loadConfig();
+  try {
+    process.exit(await runCli(process.argv.slice(2), config));
+  } catch (err) {
+    if (!(err instanceof DataDirError)) throw err;
+    console.error(err.message);
+    process.exit(1);
+  }
+} else if (import.meta.url === `file://${process.argv[1]}`) {
   const config = loadConfig();
   let running: Awaited<ReturnType<typeof start>>;
   try {

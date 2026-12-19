@@ -89,6 +89,10 @@ npm run e2e
 
 They cover first run, folders, notes, colors and hashtags, two devices syncing (including both editing offline and merging), quick view, and every breakpoint in light and dark.
 
+## Commands
+
+`node main.js reset-password <username>` (with Docker: `docker exec -it homejot node main.js reset-password <username>`) sets a new random password, prints it, and signs out every device. It writes to `homejot.db` directly and is safe while the server runs.
+
 ## API
 
 The web app talks to the server over a small JSON API under `/api` and one WebSocket at `/sync`. Every call except health and sign-in needs a device token (`Authorization: Bearer …`).
