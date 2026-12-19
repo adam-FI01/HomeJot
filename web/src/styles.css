@@ -1436,6 +1436,10 @@ hj-root {
   margin: 0;
 }
 
+.signin-card .forgot {
+  text-align: center;
+}
+
 /* ---- Phone ---- */
 
 .shell[data-layout='phone'] {
