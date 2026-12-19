@@ -49,6 +49,27 @@ describe('sync', () => {
     await waitFor(() => paragraphs(b.document).includes('Hello from the Mac'));
   });
 
+  it('keeps a renamed default folder when a new device signs in', async () => {
+    const s = await server();
+    cleanup.push(() => removeDir(s.dataDir));
+    const { token, user } = await setup(s.url);
+    const name = indexDocName(user.id);
+
+    const a = client(s, token).open(name);
+    await synced(a);
+    const ia = new IndexDoc(a.document);
+    await waitFor(() => ia.getFolder(DEFAULT_FOLDER_ID) !== null);
+    ia.renameFolder(DEFAULT_FOLDER_ID, 'Inbox');
+
+    for (let i = 0; i < 10; i++) {
+      const b = client(s, token).open(name);
+      await synced(b);
+      const ib = new IndexDoc(b.document);
+      await waitFor(() => ib.getFolder(DEFAULT_FOLDER_ID)?.name === 'Inbox');
+    }
+    expect(ia.getFolder(DEFAULT_FOLDER_ID)?.name).toBe('Inbox');
+  });
+
   it('merges edits made on two devices while both were offline, with no conflict copy', async () => {
     const s = await server();
     cleanup.push(() => removeDir(s.dataDir));
