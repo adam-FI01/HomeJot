@@ -16,6 +16,20 @@ export const SYNC_PATH = '/sync';
  * in SQLite a moment after the last change.
  */
 export function createSync(store: Store, auth: Auth) {
+  /** Open sockets by device, so signing a device out can cut it off at once. */
+  const deviceSockets = new Map<string, { userId: string; sockets: Set<WebSocket> }>();
+
+  function track(session: Session, ws: WebSocket): void {
+    let entry = deviceSockets.get(session.deviceId);
+    if (!entry) deviceSockets.set(session.deviceId, (entry = { userId: session.userId, sockets: new Set() }));
+    if (entry.sockets.has(ws)) return;
+    entry.sockets.add(ws);
+    ws.once('close', () => {
+      entry.sockets.delete(ws);
+      if (!entry.sockets.size) deviceSockets.delete(session.deviceId);
+    });
+  }
+
   const hocuspocus = new Hocuspocus<Session>({
     name: 'homejot',
     quiet: true,
@@ -24,13 +38,24 @@ export function createSync(store: Store, auth: Auth) {
     maxDebounce: 5000,
     timeout: 30_000,
 
-    async onAuthenticate({ token, documentName }) {
+    async onAuthenticate({ token, documentName, context }) {
       const session = auth.check(token);
       const doc = parseDocName(documentName);
       if (!session || !doc || doc.userId !== session.userId) {
         throw new Error('Not authorized');
       }
+      const ws = (context as { socket?: WebSocket } | undefined)?.socket;
+      if (ws) track(session, ws);
       return session;
+    },
+
+    // The default folder is created here, once, rather than on each device: a new
+    // device that wrote its own copy before the server's arrived could overwrite a
+    // renamed default folder (#39).
+    async afterLoadDocument({ documentName, document }) {
+      if (parseDocName(documentName)?.kind === 'index') {
+        new IndexDoc(document as unknown as Y.Doc).ensureDefaults();
+      }
     },
 
     extensions: [
@@ -84,7 +109,7 @@ export function createSync(store: Store, auth: Auth) {
         else if (Array.isArray(v)) headers.set(k, v.join(', '));
       }
       const request = new Request(`http://${req.headers.host ?? 'localhost'}${req.url ?? '/'}`, { headers });
-      const connection = hocuspocus.handleConnection(ws, request);
+      const connection = hocuspocus.handleConnection(ws, request, { socket: ws } as unknown as Session);
       alive.set(ws, true);
       ws.on('pong', () => {
         alive.set(ws, true);
@@ -117,11 +142,26 @@ export function createSync(store: Store, auth: Auth) {
     }
   }
 
-  /** Drops every live connection of a user, so a revoked device has to sign in again. */
-  function closeUserConnections(userId: string): void {
-    for (const name of hocuspocus.documents.keys()) {
-      if (name.startsWith(`${userId}/`)) hocuspocus.closeConnections(name);
+  /**
+   * Closes the sockets of signed-out devices. Closing the socket itself (not just
+   * its documents) makes the device reconnect, fail to sign in with its old token,
+   * and show the sign-in page instead of sitting there looking connected.
+   */
+  function closeDevices(match: (deviceId: string, userId: string) => boolean): void {
+    for (const [deviceId, entry] of deviceSockets) {
+      if (!match(deviceId, entry.userId)) continue;
+      for (const ws of entry.sockets) ws.close(4401, 'Signed out');
     }
+  }
+
+  /** Cuts off one device that was signed out. */
+  function closeDeviceConnections(userId: string, deviceId: string): void {
+    closeDevices((id, user) => id === deviceId && user === userId);
+  }
+
+  /** Cuts off every device of a user except one, after a password change. */
+  function closeUserConnections(userId: string, exceptDeviceId?: string): void {
+    closeDevices((id, user) => user === userId && id !== exceptDeviceId);
   }
 
   async function close(): Promise<void> {
@@ -132,7 +172,7 @@ export function createSync(store: Store, auth: Auth) {
     await new Promise((r) => setTimeout(r, 200));
   }
 
-  return { hocuspocus, handleUpgrade, purgeNotes, closeUserConnections, close };
+  return { hocuspocus, handleUpgrade, purgeNotes, closeDeviceConnections, closeUserConnections, close };
 }
 
 export type Sync = ReturnType<typeof createSync>;

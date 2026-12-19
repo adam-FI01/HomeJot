@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, Injector, afterNextRender, computed, inject, output, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { COLORS, DEFAULT_FOLDER_ID, type ColorKey } from '@homejot/shared';
+import { AuthService } from '../core/auth.service';
 import { buildTree, type FolderNode } from '../core/folders';
 import { sameView, type View } from '../core/notes-query';
 import { SyncService } from '../core/sync.service';
@@ -149,6 +150,9 @@ const FOLDER_DRAG = 'application/x-homejot-folder';
           </button>
         </div>
       </div>
+      @if (version(); as v) {
+        <div class="app-version">HomeJot {{ v }}</div>
+      }
     </nav>
   `,
   host: { class: 'sidebar-host' },
@@ -158,12 +162,23 @@ export class SidebarComponent {
   protected readonly state = inject(ViewStateService);
   private readonly menu = inject(MenuService);
   private readonly injector = inject(Injector);
+  private readonly auth = inject(AuthService);
 
   readonly quickView = output();
   readonly settings = output();
   readonly hide = output();
   /** Fired after a list is chosen, so the tablet drawer can close. */
   readonly picked = output();
+
+  /** "v1.0.0" for a release, the raw value (such as "dev") otherwise. */
+  protected readonly version = computed(() => {
+    const v = this.auth.version();
+    return /^\d/.test(v) ? `v${v}` : v;
+  });
+
+  constructor() {
+    this.auth.loadVersion();
+  }
 
   protected readonly colors = COLORS;
   protected readonly defaultId = DEFAULT_FOLDER_ID;

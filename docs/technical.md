@@ -13,6 +13,9 @@ All data lives in `/data` inside the container: `homejot.db` (SQLite) and `backu
 | `HOMEJOT_BACKUP_HOUR` | `3`     | Hour of the nightly backup, in the container's `TZ`  |
 | `HOMEJOT_BACKUP_KEEP` | `7`     | Nightly backups to keep (`0` turns them off)         |
 | `TZ`                  | `UTC`   | Time zone for the backup hour                        |
+| `HOMEJOT_TRUST_PROXY` | `private` | When to believe `X-Forwarded-For` for the sign-in limit: `private` (only from a loopback or private address, where Tailscale Serve or a reverse proxy sits), `always` or `never` |
+
+Wrong passwords are slowed down per address (after 5 tries) and per username (after 20), each wait longer than the last, up to 15 minutes.
 
 ## Tech stack
 
@@ -88,6 +91,10 @@ npm run e2e
 ```
 
 They cover first run, folders, notes, colors and hashtags, two devices syncing (including both editing offline and merging), quick view, and every breakpoint in light and dark.
+
+## Commands
+
+`node main.js reset-password <username>` (with Docker: `docker exec -it homejot node main.js reset-password <username>`) sets a new random password, prints it, and signs out every device. It writes to `homejot.db` directly and is safe while the server runs.
 
 ## API
 
