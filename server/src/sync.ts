@@ -33,6 +33,15 @@ export function createSync(store: Store, auth: Auth) {
       return session;
     },
 
+    // The default folder is created here, once, rather than on each device: a new
+    // device that wrote its own copy before the server's arrived could overwrite a
+    // renamed default folder (#39).
+    async afterLoadDocument({ documentName, document }) {
+      if (parseDocName(documentName)?.kind === 'index') {
+        new IndexDoc(document as unknown as Y.Doc).ensureDefaults();
+      }
+    },
+
     extensions: [
       new Database({
         fetch: async ({ documentName }) => store.getDocument(documentName),
