@@ -3,6 +3,7 @@ import type { AuthStatus, SignInResponse, User } from '@homejot/shared';
 import { ApiFailure, ApiService } from './api.service';
 
 const USER_KEY = 'homejot.user';
+const VERSION_KEY = 'homejot.serverVersion';
 
 function guessDeviceName(): string {
   const ua = navigator.userAgent;
@@ -39,6 +40,9 @@ function guessDeviceName(): string {
 export class AuthService {
   private readonly api = inject(ApiService);
   readonly user = signal<User | null>(this.load());
+  /** The server's version, remembered so it still shows offline. */
+  readonly version = signal(localStorage.getItem(VERSION_KEY) ?? '');
+  private versionLoaded = false;
 
   private load(): User | null {
     if (!this.api.token) return null;
@@ -51,6 +55,20 @@ export class AuthService {
 
   status(): Promise<AuthStatus> {
     return this.api.request<AuthStatus>('/api/auth/status');
+  }
+
+  /** Asks the server for its version once per app start. Offline keeps the last one. */
+  loadVersion(): void {
+    if (this.versionLoaded) return;
+    this.versionLoaded = true;
+    this.status()
+      .then((s) => {
+        this.version.set(s.version);
+        localStorage.setItem(VERSION_KEY, s.version);
+      })
+      .catch(() => {
+        this.versionLoaded = false;
+      });
   }
 
   async signIn(username: string, password: string, firstRun: boolean): Promise<void> {
