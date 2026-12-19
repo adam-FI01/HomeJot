@@ -115,7 +115,8 @@ export class SyncService {
     this.index = new IndexDoc(indexDoc);
     this.indexIdb = new IndexeddbPersistence(this.dbName('index'), indexDoc);
     this.indexIdb.whenSynced.then(() => {
-      this.index.ensureDefaults();
+      // The server creates the default folder. Writing it here before the server's
+      // copy arrives could undo a rename made on another device (#39).
       this.refresh();
       this.ready.set(true);
     });
