@@ -58,6 +58,7 @@ test('first run creates the account, then notes, folders, colors and hashtags wo
   await expect(page.locator('.list-title')).toHaveText('Red');
   await expect(page.locator('.note-row')).toHaveCount(1);
   await expect(page.locator('.sync-status')).toHaveAttribute('data-state', 'synced', { timeout: 10_000 });
+  await expect(page.locator('.app-version')).toHaveText(/^HomeJot v\d+\.\d+\.\d+$/);
 });
 
 test('a change on one device shows up on another, and offline edits merge', async ({ browser }) => {

@@ -535,6 +535,13 @@ hj-root {
   gap: 4px;
 }
 
+.app-version {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 0 8px 2px 24px;
+  margin-top: -6px;
+}
+
 .sync-status {
   display: inline-flex;
   align-items: center;
@@ -1427,6 +1434,10 @@ hj-root {
 
 .signin-card p {
   margin: 0;
+}
+
+.signin-card .forgot {
+  text-align: center;
 }
 
 /* ---- Phone ---- */

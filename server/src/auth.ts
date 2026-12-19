@@ -79,12 +79,17 @@ export class Auth {
   }
 }
 
+const MAX_TRACKED = 10_000;
+
 /**
- * Slows down password guessing: after 5 failures for one address, each further
- * try waits longer, up to 15 minutes. A success clears the count.
+ * Slows down password guessing: after `allowed` failures for one key (an address
+ * or a username), each further try waits longer, up to 15 minutes. A success
+ * clears the count.
  */
 export class LoginThrottle {
   private readonly failures = new Map<string, { count: number; until: number }>();
+
+  constructor(private readonly allowed = 5) {}
 
   retryAfter(key: string, now = Date.now()): number {
     const entry = this.failures.get(key);
@@ -94,9 +99,24 @@ export class LoginThrottle {
   fail(key: string, now = Date.now()): void {
     const entry = this.failures.get(key) ?? { count: 0, until: 0 };
     entry.count++;
-    if (entry.count >= 5) entry.until = now + Math.min(15 * 60_000, 2 ** (entry.count - 5) * 30_000);
+    if (entry.count >= this.allowed) {
+      entry.until = now + Math.min(15 * 60_000, 2 ** Math.min(entry.count - this.allowed, 10) * 30_000);
+    }
+    // Re-inserting keeps the map in order of last failure, so the oldest goes first.
+    this.failures.delete(key);
     this.failures.set(key, entry);
-    if (this.failures.size > 10_000) this.failures.clear();
+    // Over the cap, drop the oldest entries that aren't waiting out a lockout,
+    // never the whole map, so a flood of made-up keys can't unlock anyone.
+    if (this.failures.size > MAX_TRACKED) {
+      for (const [old, e] of this.failures) {
+        if (this.failures.size <= MAX_TRACKED) break;
+        if (e.until <= now) this.failures.delete(old);
+      }
+      for (const old of this.failures.keys()) {
+        if (this.failures.size <= MAX_TRACKED) break;
+        this.failures.delete(old);
+      }
+    }
   }
 
   succeed(key: string): void {
