@@ -8,7 +8,10 @@ import { start } from '../src/main';
 
 export type Running = Awaited<ReturnType<typeof start>> & { url: string; dataDir: string };
 
-export async function startServer(dataDir = mkdtempSync(join(tmpdir(), 'homejot-'))): Promise<Running> {
+export async function startServer(
+  dataDir = mkdtempSync(join(tmpdir(), 'homejot-')),
+  overrides: Partial<Config> = {},
+): Promise<Running> {
   const config: Config = {
     port: 0,
     host: '127.0.0.1',
@@ -17,6 +20,8 @@ export async function startServer(dataDir = mkdtempSync(join(tmpdir(), 'homejot-
     version: 'test',
     backupHour: 3,
     backupKeep: 7,
+    trustProxy: 'private',
+    ...overrides,
   };
   const running = await start(config, { jobs: false });
   const address = running.server.address();
@@ -31,13 +36,14 @@ export function removeDir(dir: string) {
 export async function api<T = unknown>(
   base: string,
   path: string,
-  init: { method?: string; body?: unknown; token?: string } = {},
+  init: { method?: string; body?: unknown; token?: string; headers?: Record<string, string> } = {},
 ): Promise<{ status: number; body: T }> {
   const res = await fetch(base + path, {
     method: init.method ?? (init.body ? 'POST' : 'GET'),
     headers: {
       ...(init.body ? { 'content-type': 'application/json' } : {}),
       ...(init.token ? { authorization: `Bearer ${init.token}` } : {}),
+      ...init.headers,
     },
     body: init.body ? JSON.stringify(init.body) : undefined,
   });

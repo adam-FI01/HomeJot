@@ -14,6 +14,20 @@ export interface Config {
   backupHour: number;
   /** How many nightly backups to keep. */
   backupKeep: number;
+  /**
+   * When to believe X-Forwarded-For for the sign-in limit: 'private' (only from a
+   * loopback or private address, where a reverse proxy sits), 'always' or 'never'.
+   */
+  trustProxy: TrustProxy;
+}
+
+export type TrustProxy = 'private' | 'always' | 'never';
+
+function trustProxy(value: string | undefined): TrustProxy {
+  const v = (value ?? '').trim().toLowerCase();
+  if (v === 'always' || v === 'true') return 'always';
+  if (v === 'never' || v === 'false') return 'never';
+  return 'private';
 }
 
 function int(value: string | undefined, fallback: number, min: number, max: number): number {
@@ -30,5 +44,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     version: typeof __HOMEJOT_VERSION__ === 'string' ? __HOMEJOT_VERSION__ : 'dev',
     backupHour: int(env['HOMEJOT_BACKUP_HOUR'], 3, 0, 23),
     backupKeep: int(env['HOMEJOT_BACKUP_KEEP'], 7, 0, 365),
+    trustProxy: trustProxy(env['HOMEJOT_TRUST_PROXY']),
   };
 }

@@ -207,6 +207,6 @@ describe('sync', () => {
 });
 
 function baseConfig(dataDir: string) {
-  return { port: 0, host: '', dataDir, webDir: '', version: 'test', backupHour: 3, backupKeep: 7 };
+  return { port: 0, host: '', dataDir, webDir: '', version: 'test', backupHour: 3, backupKeep: 7, trustProxy: 'private' as const };
 }
 
