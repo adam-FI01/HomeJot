@@ -125,6 +125,35 @@ describe('sync', () => {
     expect(hits.body[0]!.excerpt).toContain('[[Vaultwarden]]');
   });
 
+  it('cuts off a device that is signed out, so it has to sign in again', async () => {
+    const s = await server();
+    cleanup.push(() => removeDir(s.dataDir));
+    const { token, user } = await setup(s.url);
+    const other = await api<{ token: string }>(s.url, '/api/auth/login', {
+      body: { username: 'darb', password: 'correct horse', deviceName: 'Phone' },
+    });
+    const name = noteDocName(user.id, 'n1');
+    const ca = client(s, token);
+    const cb = client(s, other.body.token);
+    const a = ca.open(name);
+    const b = cb.open(name);
+    let refused = 0;
+    b.on('authenticationFailed', () => refused++);
+    await Promise.all([synced(a), synced(b)]);
+
+    const devices = await api<{ id: string; current: boolean }[]>(s.url, '/api/devices', { token });
+    const phone = devices.body.find((d) => !d.current)!;
+    expect((await api(s.url, `/api/devices/${phone.id}`, { method: 'DELETE', token })).status).toBe(204);
+    await waitFor(() => refused > 0, 10_000);
+
+    // The device that did the signing out keeps syncing.
+    expect(ca.socket.status).toBe('connected');
+    writeParagraph(a.document, 'Still here');
+    const c = client(s, token).open(name);
+    await waitFor(() => paragraphs(c.document).includes('Still here'));
+    expect(paragraphs(b.document)).not.toContain('Still here');
+  });
+
   it('never lets one user open another user’s documents', async () => {
     const s = await server();
     cleanup.push(() => removeDir(s.dataDir));

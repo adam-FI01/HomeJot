@@ -149,6 +149,7 @@ export function createApp(config: Config, store: Store, auth: Auth, sync: Sync |
   app.post('/api/auth/logout', (c) => {
     const { userId, deviceId } = c.get('session');
     store.deleteDevice(userId, deviceId);
+    sync?.closeDeviceConnections(userId, deviceId);
     return c.body(null, 204);
   });
 
@@ -165,7 +166,7 @@ export function createApp(config: Config, store: Store, auth: Auth, sync: Sync |
     store.setPassword(userId, await hashPassword(next));
     // A new password signs out every other device.
     store.deleteOtherDevices(userId, deviceId);
-    sync?.closeUserConnections(userId);
+    sync?.closeUserConnections(userId, deviceId);
     return c.body(null, 204);
   });
 
@@ -176,8 +177,9 @@ export function createApp(config: Config, store: Store, auth: Auth, sync: Sync |
 
   app.delete('/api/devices/:id', (c) => {
     const { userId } = c.get('session');
-    if (!store.deleteDevice(userId, c.req.param('id'))) return c.json({ error: 'No such device.' }, 404);
-    sync?.closeUserConnections(userId);
+    const id = c.req.param('id');
+    if (!store.deleteDevice(userId, id)) return c.json({ error: 'No such device.' }, 404);
+    sync?.closeDeviceConnections(userId, id);
     return c.body(null, 204);
   });
 
