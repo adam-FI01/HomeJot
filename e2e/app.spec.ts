@@ -3,18 +3,18 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 const USER = 'darb';
 const PASSWORD = 'correct horse';
 
-async function signIn(page: Page) {
+async function signIn(page: Page, password = PASSWORD) {
   await page.goto('/');
   const submit = page.locator('button[type=submit]');
   await expect(submit).toBeEnabled();
   await page.fill('input[name=username]', USER);
-  await page.fill('input[name=password]', PASSWORD);
+  await page.fill('input[name=password]', password);
   await submit.click();
   await expect(page.locator('.shell')).toBeVisible();
 }
 
-async function newDevice(browser: Browser, width = 1280, height = 800) {
-  const context = await browser.newContext({ viewport: { width, height } });
+async function newDevice(browser: Browser, width = 1280, height = 800, userAgent?: string) {
+  const context = await browser.newContext({ viewport: { width, height }, userAgent });
   const page = await context.newPage();
   page.on('dialog', (d) => d.accept());
   await signIn(page);
@@ -158,3 +158,105 @@ for (const [name, width, height] of [
     await context.close();
   });
 }
+
+// ---- Settings ----------------------------------------------------------------
+
+const WINDOWS_EDGE =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0';
+
+async function openSettings(page: Page) {
+  await page.click('button[aria-label="Settings"]');
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
+}
+
+async function expectSignedOut(page: Page) {
+  await expect(page.locator('input[name=password]')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('alert')).toHaveText('This device was signed out. Sign in again.');
+}
+
+test('appearance switches between light and dark and stays after a reload', async ({ browser }) => {
+  const { page, context } = await newDevice(browser);
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await openSettings(page);
+  const appearance = page.getByRole('radiogroup', { name: 'Appearance' });
+
+  await appearance.getByRole('radio', { name: 'Dark' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  expect(await background()).toBe('rgb(27, 27, 29)');
+
+  await page.reload();
+  await expect(page.locator('.shell')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+  await openSettings(page);
+  await appearance.getByRole('radio', { name: 'Light' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  expect(await background()).not.toBe('rgb(27, 27, 29)');
+
+  await appearance.getByRole('radio', { name: 'System' }).click();
+  await expect(appearance.getByRole('radio', { name: 'System' })).toHaveAttribute('aria-checked', 'true');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'system');
+  await context.close();
+});
+
+test('a renamed color label shows on another device', async ({ browser }) => {
+  const a = await newDevice(browser);
+  const b = await newDevice(browser);
+  await openSettings(a.page);
+  const input = a.page.getByLabel('Red label name');
+  await input.fill('Urgent');
+  await input.press('Tab');
+  await expect(b.page.locator('.color-btn[aria-label="Show notes labeled Urgent"]')).toBeVisible({ timeout: 10_000 });
+
+  // Put it back for the other tests, once this device has shown the new name
+  // (so the field isn't refilled after it is cleared).
+  await expect(a.page.locator('.color-btn[aria-label="Show notes labeled Urgent"]')).toBeVisible();
+  await input.fill('');
+  await input.press('Tab');
+  await expect(a.page.locator('.color-btn[aria-label="Show notes labeled Red"]')).toBeVisible();
+  await expect(b.page.locator('.color-btn[aria-label="Show notes labeled Red"]')).toBeVisible({ timeout: 10_000 });
+  await a.context.close();
+  await b.context.close();
+});
+
+test('signing out another device from Settings sends it to the sign-in page', async ({ browser }) => {
+  const a = await newDevice(browser);
+  const b = await newDevice(browser, 1280, 800, WINDOWS_EDGE);
+  await openSettings(a.page);
+  const row = a.page.locator('.devices li', { has: a.page.locator('.device-name', { hasText: 'Edge on Windows' }) });
+  await expect(row).toHaveCount(1);
+  await row.getByRole('button', { name: 'Sign out' }).click();
+  await expect(row).toHaveCount(0);
+  await expectSignedOut(b.page);
+  await a.context.close();
+  await b.context.close();
+});
+
+test('changing the password signs out the other devices', async ({ browser }) => {
+  const NEW_PASSWORD = 'battery staple';
+  const changePassword = async (page: Page, from: string, to: string) => {
+    await openSettings(page);
+    await page.fill('input[name=current]', from);
+    await page.fill('input[name=next]', to);
+    await page.getByRole('button', { name: 'Change password' }).click();
+    await expect(page.locator('.password-form [role=status]')).toHaveText('Password changed. Your other devices were signed out.');
+  };
+
+  const a = await newDevice(browser);
+  const b = await newDevice(browser);
+  await changePassword(a.page, PASSWORD, NEW_PASSWORD);
+  await expectSignedOut(b.page);
+
+  await b.page.fill('input[name=username]', USER);
+  await b.page.fill('input[name=password]', PASSWORD);
+  await b.page.locator('button[type=submit]').click();
+  await expect(b.page.getByRole('alert')).toHaveText('Wrong username or password.');
+  await signIn(b.page, NEW_PASSWORD);
+
+  // Put the original password back, from the device that signed in again.
+  await changePassword(b.page, NEW_PASSWORD, PASSWORD);
+  await expectSignedOut(a.page);
+  await a.context.close();
+  await b.context.close();
+});
