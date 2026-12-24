@@ -108,7 +108,9 @@ export function createSync(store: Store, auth: Auth) {
         if (typeof v === 'string') headers.set(k, v);
         else if (Array.isArray(v)) headers.set(k, v.join(', '));
       }
-      const request = new Request(`http://${req.headers.host ?? 'localhost'}${req.url ?? '/'}`, { headers });
+      // A fixed host: the Host header can hold text that isn't a valid URL, and an
+      // error thrown here would stop the whole server.
+      const request = new Request(new URL(SYNC_PATH, 'http://localhost'), { headers });
       const connection = hocuspocus.handleConnection(ws, request, { socket: ws } as unknown as Session);
       alive.set(ws, true);
       ws.on('pong', () => {
