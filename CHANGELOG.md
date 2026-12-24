@@ -5,6 +5,11 @@ version may need you to do something when upgrading; minor and patch versions ne
 
 ## [Unreleased]
 
+### Security
+
+- A malformed sync connection or a very large sign-in request, sent without signing in, can no longer stop the server.
+- The limit on wrong passwords now also holds when many guesses arrive at the same moment.
+
 ## [1.0.1] - 2026-12-19
 
 ### Fixed
