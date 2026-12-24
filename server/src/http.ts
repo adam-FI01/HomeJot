@@ -1,4 +1,5 @@
 import { Hono, type Context } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -17,6 +18,9 @@ import {
 import type { Config, TrustProxy } from './config';
 import type { Store } from './store';
 import type { Sync } from './sync';
+
+/** Plenty for a username, a password and a device name. */
+const MAX_AUTH_BODY = 64 * 1024;
 
 type Env = { Variables: { session: Session } };
 
@@ -67,6 +71,13 @@ export function createApp(config: Config, store: Store, auth: Auth, sync: Sync |
     c.header('Cache-Control', 'no-store');
   });
 
+  // These endpoints answer before sign-in, so a stranger must not be able to fill
+  // the server's memory with a huge body.
+  app.use(
+    '/api/auth/*',
+    bodyLimit({ maxSize: MAX_AUTH_BODY, onError: (c) => c.json({ error: 'That request is too large.' }, 413) }),
+  );
+
   app.onError((err, c) => {
     console.error(err);
     return c.json({ error: 'Something went wrong on the server.' }, 500);
@@ -107,14 +118,14 @@ export function createApp(config: Config, store: Store, auth: Auth, sync: Sync |
       c.header('Retry-After', String(wait));
       return c.json({ error: `Too many tries. Wait ${wait} seconds and try again.` }, 429);
     }
+    // Counted before the slow password check, so guesses sent at the same moment
+    // can't all get in ahead of the limit. A correct password clears the count.
+    throttle.fail(key);
+    if (name) userThrottle.fail(userKey);
     const user = name ? store.userByName(name) : undefined;
     const ok =
       user && typeof b['password'] === 'string' ? await verifyPassword(b['password'], user.password_hash) : false;
-    if (!user || !ok) {
-      throttle.fail(key);
-      if (name) userThrottle.fail(userKey);
-      return c.json({ error: 'Wrong username or password.' }, 401);
-    }
+    if (!user || !ok) return c.json({ error: 'Wrong username or password.' }, 401);
     throttle.succeed(key);
     userThrottle.succeed(userKey);
     const { token } = auth.issueToken(user.id, cleanDeviceName(b['deviceName']));
