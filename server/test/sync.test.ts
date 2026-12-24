@@ -49,6 +49,27 @@ describe('sync', () => {
     await waitFor(() => paragraphs(b.document).includes('Hello from the Mac'));
   });
 
+  it('keeps a renamed default folder when a new device signs in', async () => {
+    const s = await server();
+    cleanup.push(() => removeDir(s.dataDir));
+    const { token, user } = await setup(s.url);
+    const name = indexDocName(user.id);
+
+    const a = client(s, token).open(name);
+    await synced(a);
+    const ia = new IndexDoc(a.document);
+    await waitFor(() => ia.getFolder(DEFAULT_FOLDER_ID) !== null);
+    ia.renameFolder(DEFAULT_FOLDER_ID, 'Inbox');
+
+    for (let i = 0; i < 10; i++) {
+      const b = client(s, token).open(name);
+      await synced(b);
+      const ib = new IndexDoc(b.document);
+      await waitFor(() => ib.getFolder(DEFAULT_FOLDER_ID)?.name === 'Inbox');
+    }
+    expect(ia.getFolder(DEFAULT_FOLDER_ID)?.name).toBe('Inbox');
+  });
+
   it('merges edits made on two devices while both were offline, with no conflict copy', async () => {
     const s = await server();
     cleanup.push(() => removeDir(s.dataDir));
@@ -102,6 +123,35 @@ describe('sync', () => {
     const hits = await api<{ noteId: string; excerpt: string }[]>(s2.url, '/api/search?q=vaultw', { token });
     expect(hits.body.map((h) => h.noteId)).toEqual(['n1']);
     expect(hits.body[0]!.excerpt).toContain('[[Vaultwarden]]');
+  });
+
+  it('cuts off a device that is signed out, so it has to sign in again', async () => {
+    const s = await server();
+    cleanup.push(() => removeDir(s.dataDir));
+    const { token, user } = await setup(s.url);
+    const other = await api<{ token: string }>(s.url, '/api/auth/login', {
+      body: { username: 'darb', password: 'correct horse', deviceName: 'Phone' },
+    });
+    const name = noteDocName(user.id, 'n1');
+    const ca = client(s, token);
+    const cb = client(s, other.body.token);
+    const a = ca.open(name);
+    const b = cb.open(name);
+    let refused = 0;
+    b.on('authenticationFailed', () => refused++);
+    await Promise.all([synced(a), synced(b)]);
+
+    const devices = await api<{ id: string; current: boolean }[]>(s.url, '/api/devices', { token });
+    const phone = devices.body.find((d) => !d.current)!;
+    expect((await api(s.url, `/api/devices/${phone.id}`, { method: 'DELETE', token })).status).toBe(204);
+    await waitFor(() => refused > 0, 10_000);
+
+    // The device that did the signing out keeps syncing.
+    expect(ca.socket.status).toBe('connected');
+    writeParagraph(a.document, 'Still here');
+    const c = client(s, token).open(name);
+    await waitFor(() => paragraphs(c.document).includes('Still here'));
+    expect(paragraphs(b.document)).not.toContain('Still here');
   });
 
   it('never lets one user open another user’s documents', async () => {
@@ -186,6 +236,6 @@ describe('sync', () => {
 });
 
 function baseConfig(dataDir: string) {
-  return { port: 0, host: '', dataDir, webDir: '', version: 'test', backupHour: 3, backupKeep: 7 };
+  return { port: 0, host: '', dataDir, webDir: '', version: 'test', backupHour: 3, backupKeep: 7, trustProxy: 'private' as const };
 }
 

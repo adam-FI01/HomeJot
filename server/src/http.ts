@@ -1,4 +1,5 @@
 import { Hono, type Context } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -14,19 +15,42 @@ import {
   verifyPassword,
   type Session,
 } from './auth';
-import type { Config } from './config';
+import type { Config, TrustProxy } from './config';
 import type { Store } from './store';
 import type { Sync } from './sync';
 import { Importer } from './import/importer';
 import { ImportError } from './import/joplin';
 import { TarError } from './import/tar';
 
+/** Plenty for a username, a password and a device name. */
+const MAX_AUTH_BODY = 64 * 1024;
+
 type Env = { Variables: { session: Session } };
 
-function clientKey(c: Context): string {
-  const forwarded = c.req.header('x-forwarded-for')?.split(',')[0]?.trim();
+/** Loopback and private addresses (IPv4, IPv6 and IPv4-mapped IPv6). */
+export function isPrivateAddress(address: string): boolean {
+  const a = address.toLowerCase().replace(/^::ffff:/, '');
+  if (a === '::1') return true;
+  const v4 = /^(\d+)\.(\d+)\.\d+\.\d+$/.exec(a);
+  if (v4) {
+    const [x, y] = [Number(v4[1]), Number(v4[2])];
+    return x === 127 || x === 10 || (x === 172 && y >= 16 && y <= 31) || (x === 192 && y === 168) || (x === 100 && y >= 64 && y <= 127);
+  }
+  return /^f[cd][0-9a-f]{2}:/.test(a) || /^fe[89ab][0-9a-f]:/.test(a);
+}
+
+/**
+ * The address the sign-in limit counts against. X-Forwarded-For is only believed
+ * when the request comes from where a reverse proxy would be (see trustProxy),
+ * since anyone else can put any address in it.
+ */
+export function clientKey(c: Context, trust: TrustProxy): string {
   const incoming = (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming;
-  return forwarded || incoming?.socket?.remoteAddress || 'unknown';
+  const socket = incoming?.socket?.remoteAddress || 'unknown';
+  if (trust === 'never' || (trust === 'private' && !isPrivateAddress(socket))) return socket;
+  // The proxy appends the address it saw, so the last entry is the one it vouches for.
+  const forwarded = c.req.header('x-forwarded-for')?.split(',').at(-1)?.trim();
+  return forwarded || socket;
 }
 
 async function body(c: Context): Promise<Record<string, unknown>> {
@@ -41,12 +65,22 @@ async function body(c: Context): Promise<Record<string, unknown>> {
 export function createApp(config: Config, store: Store, auth: Auth, sync: Sync | null) {
   const app = new Hono<Env>();
   const throttle = new LoginThrottle();
+  // Per username, whatever the address, with more room so a stranger can't
+  // easily lock the owner out.
+  const userThrottle = new LoginThrottle(20);
   const importer = sync ? new Importer(sync) : null;
 
   app.use('/api/*', async (c, next) => {
     await next();
     c.header('Cache-Control', 'no-store');
   });
+
+  // These endpoints answer before sign-in, so a stranger must not be able to fill
+  // the server's memory with a huge body.
+  app.use(
+    '/api/auth/*',
+    bodyLimit({ maxSize: MAX_AUTH_BODY, onError: (c) => c.json({ error: 'That request is too large.' }, 413) }),
+  );
 
   app.onError((err, c) => {
     console.error(err);
@@ -79,21 +113,25 @@ export function createApp(config: Config, store: Store, auth: Auth, sync: Sync |
   });
 
   app.post('/api/auth/login', async (c) => {
-    const key = clientKey(c);
-    const wait = throttle.retryAfter(key);
+    const key = clientKey(c, config.trustProxy);
+    const b = await body(c);
+    const name = typeof b['username'] === 'string' ? b['username'].trim() : '';
+    const userKey = name.toLowerCase();
+    const wait = Math.max(throttle.retryAfter(key), name ? userThrottle.retryAfter(userKey) : 0);
     if (wait > 0) {
       c.header('Retry-After', String(wait));
       return c.json({ error: `Too many tries. Wait ${wait} seconds and try again.` }, 429);
     }
-    const b = await body(c);
-    const user = typeof b['username'] === 'string' ? store.userByName(b['username'].trim()) : undefined;
+    // Counted before the slow password check, so guesses sent at the same moment
+    // can't all get in ahead of the limit. A correct password clears the count.
+    throttle.fail(key);
+    if (name) userThrottle.fail(userKey);
+    const user = name ? store.userByName(name) : undefined;
     const ok =
       user && typeof b['password'] === 'string' ? await verifyPassword(b['password'], user.password_hash) : false;
-    if (!user || !ok) {
-      throttle.fail(key);
-      return c.json({ error: 'Wrong username or password.' }, 401);
-    }
+    if (!user || !ok) return c.json({ error: 'Wrong username or password.' }, 401);
     throttle.succeed(key);
+    userThrottle.succeed(userKey);
     const { token } = auth.issueToken(user.id, cleanDeviceName(b['deviceName']));
     const res: SignInResponse = { token, user: { id: user.id, username: user.username } };
     return c.json(res);
@@ -127,6 +165,7 @@ export function createApp(config: Config, store: Store, auth: Auth, sync: Sync |
   app.post('/api/auth/logout', (c) => {
     const { userId, deviceId } = c.get('session');
     store.deleteDevice(userId, deviceId);
+    sync?.closeDeviceConnections(userId, deviceId);
     return c.body(null, 204);
   });
 
@@ -143,7 +182,7 @@ export function createApp(config: Config, store: Store, auth: Auth, sync: Sync |
     store.setPassword(userId, await hashPassword(next));
     // A new password signs out every other device.
     store.deleteOtherDevices(userId, deviceId);
-    sync?.closeUserConnections(userId);
+    sync?.closeUserConnections(userId, deviceId);
     return c.body(null, 204);
   });
 
@@ -154,8 +193,9 @@ export function createApp(config: Config, store: Store, auth: Auth, sync: Sync |
 
   app.delete('/api/devices/:id', (c) => {
     const { userId } = c.get('session');
-    if (!store.deleteDevice(userId, c.req.param('id'))) return c.json({ error: 'No such device.' }, 404);
-    sync?.closeUserConnections(userId);
+    const id = c.req.param('id');
+    if (!store.deleteDevice(userId, id)) return c.json({ error: 'No such device.' }, 404);
+    sync?.closeDeviceConnections(userId, id);
     return c.body(null, 204);
   });
 

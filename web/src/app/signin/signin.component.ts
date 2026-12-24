@@ -47,6 +47,12 @@ import { AuthService } from '../core/auth.service';
           <button class="btn primary wide" type="submit" [disabled]="busy()">
             {{ firstRun() ? 'Create account' : 'Sign in' }}
           </button>
+          @if (!firstRun()) {
+            <small class="muted forgot">
+              Forgot your password? Whoever runs the server can set a new one:
+              <a href="https://github.com/adam-FI01/homejot/blob/main/docs/raspberry-pi.md#forgot-your-password" target="_blank" rel="noopener">how</a>.
+            </small>
+          }
         }
       </form>
     </main>

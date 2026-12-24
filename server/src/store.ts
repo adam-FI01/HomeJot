@@ -160,6 +160,10 @@ export class Store {
     return this.db.prepare('DELETE FROM devices WHERE user_id = ? AND id = ?').run(userId, id).changes > 0;
   }
 
+  deleteAllDevices(userId: string): number {
+    return Number(this.db.prepare('DELETE FROM devices WHERE user_id = ?').run(userId).changes);
+  }
+
   deleteOtherDevices(userId: string, keepId: string): void {
     this.db.prepare('DELETE FROM devices WHERE user_id = ? AND id != ?').run(userId, keepId);
   }

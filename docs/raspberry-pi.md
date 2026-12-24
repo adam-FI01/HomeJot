@@ -111,6 +111,16 @@ docker start homejot
 
 Your devices keep their own copy of your notes. When they reconnect, they send back anything they have that the backup doesn't. So a restore brings back a lost or damaged server, but it can't undo a change your devices have already seen. A device that first signed in after the backup was made has to sign in again.
 
+## Forgot your password?
+
+On the Pi, run:
+
+```bash
+docker exec -it homejot node main.js reset-password <your-username>
+```
+
+It prints a new random password and signs out every device. Sign in with it, then pick your own in **Settings › Account**. This works while HomeJot is running. Devices that are open right now are disconnected the next time HomeJot restarts (`docker restart homejot`), so restart it if you're resetting because a device was lost.
+
 ## Troubleshooting
 
 | What you see | What it means |
