@@ -22,7 +22,7 @@
     "e2e": "playwright test --trace off"
   },
   "devDependencies": {
-    "@playwright/test": "^1.66.0",
+    "@playwright/test": "^1.66.1",
     "typescript": "~6.0.2",
     "vitest": "^5.1.2"
   }
