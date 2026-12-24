@@ -140,6 +140,29 @@ test('a deleted note can be restored from Recently deleted, or deleted for good'
   await context.close();
 });
 
+test('opening a note before it has downloaded does not change it', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  // Hold back the notes' text, but not the list of notes.
+  await page.routeWebSocket(/\/sync/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((m) => server.send(m));
+    server.onMessage((m) => {
+      const isNote = Buffer.from(m as Buffer).subarray(0, 120).toString('latin1').includes('/note/');
+      setTimeout(() => ws.send(m), isNote ? 1500 : 0);
+    });
+  });
+  await signIn(page);
+  await page.locator('.note-row', { hasText: 'Switch from Joplin' }).click();
+  await expect(page.getByText('Downloading this note…')).toBeVisible();
+  await expect(page.locator('.note .ProseMirror h1')).toHaveText('Switch from Joplin (B)');
+  await expect(page.getByText('Downloading this note…')).toHaveCount(0);
+  await page.waitForTimeout(1000);
+  await expect(page.locator('.note .ProseMirror h1')).toHaveCount(1);
+  await expect(page.locator('.note-row', { hasText: 'Switch from Joplin' })).toHaveCount(1);
+  await context.close();
+});
+
 test('a Joplin export is previewed, imported into folders, and not copied twice', async ({ browser }) => {
   const { page, context } = await newDevice(browser);
   const jex = { name: 'joplin.jex', mimeType: 'application/x-tar', buffer: Buffer.from(sampleJex()) };

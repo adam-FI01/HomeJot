@@ -56,7 +56,7 @@ export class QuickPreviewComponent implements OnDestroy {
     this.unload();
     const handle = this.sync.open(id);
     this.handle = handle;
-    await handle.loaded;
+    await this.sync.readable(handle);
     if (this.handle !== handle) return;
     this.editor = new Editor({
       element: this.host().nativeElement,
