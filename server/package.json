@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@hocuspocus/extension-database": "^4.10.0",
+    "@hocuspocus/extension-database": "^4.11.0",
     "@hocuspocus/server": "^4.10.0",
     "@hono/node-server": "^2.1.11",
     "hono": "^5.0.1",
@@ -20,7 +20,7 @@
     "yjs": "^13.6.33"
   },
   "devDependencies": {
-    "@hocuspocus/provider": "^4.10.0",
+    "@hocuspocus/provider": "^4.11.0",
     "@homejot/shared": "*",
     "@types/node": "^26.0.0",
     "@types/ws": "^8.18.0",
