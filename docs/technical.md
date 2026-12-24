@@ -106,7 +106,24 @@ The web app talks to the server over a small JSON API under `/api` and one WebSo
 | Sign-in | `GET /api/auth/status`, `POST /api/auth/setup` (first run), `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/password` |
 | Account | `GET /api/me`, `GET /api/devices`, `DELETE /api/devices/{id}` |
 | Search  | `GET /api/search?q=` |
+| Import  | `POST /api/import/joplin/preview` (body: a `.jex` file, or a tar of a Markdown export), `POST /api/import/joplin/{previewId}` |
 | Sync    | WebSocket `/sync` (Hocuspocus protocol), one connection for every document |
+
+### Joplin import
+
+The import runs on the server, in `server/src/import`:
+
+- The body is read as it streams in (`tar.ts`). Only `.md` entries are kept; attachment files are skipped, so a large
+  export costs little memory. The web app packs a picked Markdown export folder into a tar the same way.
+- `joplin.ts` reads Joplin's item format (title, body, then `key: value` lines; type 1 note, 2 notebook, 4 resource,
+  5 tag, 6 note-tag link) or a Markdown export with optional front matter. Encrypted items, trashed items and conflict
+  copies are left out and reported.
+- `markdown.ts` turns Joplin Markdown into editor content (via `marked`), with single line breaks kept as breaks as in
+  Joplin. `importer.ts` checks every note against the editor's schema (`@homejot/shared/editor`, the same extension list
+  the web app uses), so an imported note opens without being changed and keeps its dates.
+- Ids are derived from Joplin's (`jop-<note id>`, `jopf-<notebook id>`; a hash of the path for Markdown exports), which
+  is what makes a second import skip what is already there.
+- The preview is kept on the server for 30 minutes, so the file is uploaded once.
 
 ## Branches and releases
 

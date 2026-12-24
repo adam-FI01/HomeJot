@@ -5,6 +5,17 @@ version may need you to do something when upgrading; minor and patch versions ne
 
 ## [Unreleased]
 
+### Added
+
+- **Import from Joplin** in Settings. Pick a `.jex` export (or a Markdown export folder) and see what will come across
+  before anything is saved. Notebooks become folders at any depth, tags become hashtags, checklists, tables and code
+  come across, and created and updated dates are kept. Importing the same export again skips notes already imported.
+  Pictures and attachments show as a placeholder until HomeJot can store attachments.
+
+### Fixed
+
+- Opening a note before it had finished downloading to a device no longer adds a blank title at the top of it.
+
 ### Security
 
 - A malformed sync connection or a very large sign-in request, sent without signing in, can no longer stop the server.

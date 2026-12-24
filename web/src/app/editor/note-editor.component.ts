@@ -104,6 +104,11 @@ const HEX = Object.fromEntries(COLORS.map((c) => [c.key, c.hex])) as Record<stri
               }
             </div>
           }
+          @if (downloading()) {
+            <p class="note-downloading" role="status">
+              {{ sync.online() ? 'Downloading this note…' : 'This note is not on this device yet. It will show when you are back online.' }}
+            </p>
+          }
           <div #host class="editor-host"></div>
         </div>
       </article>
@@ -128,6 +133,8 @@ export class NoteEditorComponent implements OnDestroy {
   protected readonly hex = HEX;
   /** Bumped on every editor transaction so toolbar states refresh. */
   private readonly tick = signal(0);
+  /** True while the note's text has not reached this device yet. */
+  protected readonly downloading = signal(false);
   private editor: Editor | null = null;
   private handle: NoteHandle | null = null;
   private summaryTimer?: ReturnType<typeof setTimeout>;
@@ -171,8 +178,10 @@ export class NoteEditorComponent implements OnDestroy {
     this.unload();
     const handle = this.sync.open(id);
     this.handle = handle;
-    await handle.loaded;
+    this.downloading.set(true);
+    await this.sync.readable(handle);
     if (this.handle !== handle) return;
+    this.downloading.set(false);
     const isNew = !summarizeNote(handle.doc).text;
 
     this.editor = new Editor({
