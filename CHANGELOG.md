@@ -5,6 +5,8 @@ version may need you to do something when upgrading; minor and patch versions ne
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-24
+
 ### Added
 
 - **Import from Joplin** in Settings. Pick a `.jex` export (or a Markdown export folder) and see what will come across
@@ -20,6 +22,7 @@ version may need you to do something when upgrading; minor and patch versions ne
 
 - A malformed sync connection or a very large sign-in request, sent without signing in, can no longer stop the server.
 - The limit on wrong passwords now also holds when many guesses arrive at the same moment.
+- Updated the web server and sync libraries, including their latest security fixes.
 
 ## [1.0.1] - 2026-12-19
 
@@ -64,6 +67,7 @@ The first version: the web app and server. See the [Raspberry Pi guide](https://
 - A [Raspberry Pi install guide](https://github.com/adam-FI01/homejot/blob/main/docs/raspberry-pi.md), including how to restore a backup.
 - A clear message at startup when the data folder isn't writable, saying which `chown` to run.
 
-[Unreleased]: https://github.com/adam-FI01/homejot/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/adam-FI01/homejot/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/adam-FI01/homejot/releases/tag/v1.1.0
 [1.0.1]: https://github.com/adam-FI01/homejot/releases/tag/v1.0.1
 [1.0.0]: https://github.com/adam-FI01/homejot/releases/tag/v1.0.0
