@@ -1,19 +1,31 @@
 {
   "name": "@homejot/shared",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./editor": "./src/editor.ts"
   },
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "peerDependencies": {
-    "yjs": "^13.6.0"
+    "yjs": "^13.6.0",
+    "@tiptap/core": "^3.35.2",
+    "@tiptap/extension-document": "^3.35.2",
+    "@tiptap/extension-list": "^3.35.2",
+    "@tiptap/extension-table": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2"
   },
   "devDependencies": {
-    "yjs": "^13.6.33"
+    "yjs": "^13.6.33",
+    "@tiptap/core": "^3.35.2",
+    "@tiptap/extension-document": "^3.35.2",
+    "@tiptap/extension-list": "^3.35.2",
+    "@tiptap/extension-table": "^3.35.2",
+    "@tiptap/pm": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2"
   }
 }

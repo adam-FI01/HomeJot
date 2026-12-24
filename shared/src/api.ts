@@ -41,3 +41,34 @@ export interface SearchHit {
 export interface ApiError {
   error: string;
 }
+
+/** A note that will not come across exactly, and why. */
+export interface ImportNoteIssue {
+  title: string;
+  messages: string[];
+}
+
+/** What an import would do. Nothing is saved until it is run. */
+export interface ImportPreview {
+  /** Pass to the run call to import. */
+  id: string;
+  format: 'jex' | 'markdown';
+  expiresAt: number;
+  folders: { new: number; existing: number };
+  notes: { new: number; existing: number };
+  /** Distinct hashtags the new notes bring. */
+  tags: number;
+  /** Pictures and files replaced by a placeholder, since attachments are not stored yet. */
+  attachments: number;
+  issues: ImportNoteIssue[];
+  /** Items left out: encrypted, in Joplin's trash, conflict copies. */
+  skipped: { title: string; reason: string }[];
+}
+
+export interface ImportResult {
+  folders: number;
+  notes: number;
+  /** Notes from an earlier import of the same export, left as they are. */
+  alreadyImported: number;
+  skipped: number;
+}

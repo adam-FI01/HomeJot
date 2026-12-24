@@ -1,6 +1,6 @@
 {
   "name": "@homejot/server",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,16 +11,24 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@hocuspocus/extension-database": "^4.10.0",
+    "@hocuspocus/extension-database": "^4.11.0",
     "@hocuspocus/server": "^4.10.0",
-    "@hono/node-server": "^2.1.11",
-    "hono": "^5.0.1",
-    "ws": "^8.23.2",
+    "@hono/node-server": "^2.1.13",
+    "@tiptap/core": "^3.35.2",
+    "@tiptap/extension-document": "^3.35.2",
+    "@tiptap/extension-list": "^3.35.2",
+    "@tiptap/extension-table": "^3.35.2",
+    "@tiptap/pm": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
+    "@tiptap/y-tiptap": "^3.3.2",
+    "hono": "^5.0.3",
+    "marked": "^18.4.1",
+    "ws": "^8.23.3",
     "y-protocols": "^1.0.6",
     "yjs": "^13.6.33"
   },
   "devDependencies": {
-    "@hocuspocus/provider": "^4.10.0",
+    "@hocuspocus/provider": "^4.11.0",
     "@homejot/shared": "*",
     "@types/node": "^26.0.0",
     "@types/ws": "^8.18.0",

@@ -5,6 +5,7 @@ import * as Y from 'yjs';
 import {
   COLORS,
   IndexDoc,
+  NOTE_FRAGMENT,
   indexDocName,
   noteDocName,
   summarizeNote,
@@ -212,6 +213,30 @@ export class SyncService {
     note.refs++;
     clearTimeout(note.closeTimer);
     return note;
+  }
+
+  /**
+   * Resolves once a note can go into an editor. The editor fills an empty document
+   * with a blank title, so opening one before its text has arrived from the server
+   * would add that title to the real note, on every device. Notes started on this
+   * device have nothing to wait for.
+   */
+  async readable(handle: NoteHandle): Promise<void> {
+    await handle.loaded;
+    const { id, doc, provider } = handle;
+    const ready = () =>
+      doc.getXmlFragment(NOTE_FRAGMENT).length > 0 || provider.isSynced || this.created.has(id) || this.pending.has(id);
+    if (ready()) return;
+    await new Promise<void>((resolve) => {
+      const check = () => {
+        if (!ready()) return;
+        doc.off('update', check);
+        provider.off('synced', check);
+        resolve();
+      };
+      doc.on('update', check);
+      provider.on('synced', check);
+    });
   }
 
   /** Lets go of a note. It stays open briefly in case it is opened again. */

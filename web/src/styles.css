@@ -794,6 +794,19 @@ hj-root {
   font-weight: 600;
 }
 
+.note-downloading {
+  margin: 0;
+  color: var(--muted);
+  /* Most notes open at once; don't flash this for those. */
+  animation: note-downloading 0s 300ms both;
+}
+
+@keyframes note-downloading {
+  from {
+    visibility: hidden;
+  }
+}
+
 .deleted-banner {
   display: flex;
   align-items: center;
@@ -1377,6 +1390,37 @@ hj-root {
   border-radius: 6px;
   padding: 1px 6px;
   margin-left: 6px;
+}
+
+.import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.import-actions label.btn {
+  cursor: pointer;
+}
+
+.import-summary {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+
+.import-summary details ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  max-height: 180px;
+  overflow-y: auto;
+  display: grid;
+  gap: 2px;
+}
+
+.import-summary summary {
+  cursor: pointer;
 }
 
 .password-form {

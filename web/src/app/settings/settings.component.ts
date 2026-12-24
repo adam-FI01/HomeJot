@@ -6,10 +6,11 @@ import { AuthService } from '../core/auth.service';
 import { SyncService } from '../core/sync.service';
 import { ThemeService, type Appearance } from '../core/theme.service';
 import { IconComponent } from '../ui/icon.component';
+import { ImportJoplinComponent } from './import-joplin.component';
 
 @Component({
   selector: 'hj-settings',
-  imports: [FormsModule, IconComponent],
+  imports: [FormsModule, IconComponent, ImportJoplinComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="dialog-backdrop" (click)="closed.emit()"></div>
@@ -76,6 +77,10 @@ import { IconComponent } from '../ui/icon.component';
               <li class="muted small">{{ devicesError() || 'Loading…' }}</li>
             }
           </ul>
+        </section>
+
+        <section>
+          <hj-import-joplin />
         </section>
 
         <section>

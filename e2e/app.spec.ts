@@ -1,4 +1,8 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { sampleJex } from '../server/test/fixtures/joplin';
 
 const USER = 'darb';
 const PASSWORD = 'correct horse';
@@ -133,6 +137,78 @@ test('a deleted note can be restored from Recently deleted, or deleted for good'
   await expect(page.locator('.note-row')).toHaveCount(0);
   await expect(page.getByText('Nothing in Recently deleted.')).toBeVisible();
   await expect(page.locator('.sync-status')).toHaveAttribute('data-state', 'synced', { timeout: 10_000 });
+  await context.close();
+});
+
+test('opening a note before it has downloaded does not change it', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  // Hold back the notes' text, but not the list of notes.
+  await page.routeWebSocket(/\/sync/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((m) => server.send(m));
+    server.onMessage((m) => {
+      const isNote = Buffer.from(m as Buffer).subarray(0, 120).toString('latin1').includes('/note/');
+      setTimeout(() => ws.send(m), isNote ? 1500 : 0);
+    });
+  });
+  await signIn(page);
+  await page.locator('.note-row', { hasText: 'Switch from Joplin' }).click();
+  await expect(page.getByText('Downloading this note…')).toBeVisible();
+  await expect(page.locator('.note .ProseMirror h1')).toHaveText('Switch from Joplin (B)');
+  await expect(page.getByText('Downloading this note…')).toHaveCount(0);
+  await page.waitForTimeout(1000);
+  await expect(page.locator('.note .ProseMirror h1')).toHaveCount(1);
+  await expect(page.locator('.note-row', { hasText: 'Switch from Joplin' })).toHaveCount(1);
+  await context.close();
+});
+
+test('a Joplin export is previewed, imported into folders, and not copied twice', async ({ browser }) => {
+  const { page, context } = await newDevice(browser);
+  const jex = { name: 'joplin.jex', mimeType: 'application/x-tar', buffer: Buffer.from(sampleJex()) };
+  await page.click('button[aria-label="Settings"]');
+  await page.getByTestId('import-jex').setInputFiles(jex);
+  await expect(page.locator('.dialog [role=status]')).toContainText('4 new notes in 3 new folders, with 2 tags');
+  await expect(page.getByText('1 picture or file will show as a placeholder')).toBeVisible();
+  await page.getByRole('button', { name: 'Import 4 notes' }).click();
+  await expect(page.locator('.dialog [role=status]')).toContainText('Imported 4 notes and 3 folders.');
+  await page.click('button[aria-label="Close settings"]');
+
+  await page.locator('.tree-link', { hasText: 'Work' }).click();
+  await expect(page.locator('.tree-link', { hasText: 'Projects' })).toBeVisible();
+  await page.locator('.tree-link', { hasText: 'Projects' }).click();
+  await page.locator('.note-row', { hasText: 'Meeting notes' }).click();
+  const editor = page.locator('.note .ProseMirror');
+  await expect(editor.locator('h1')).toHaveText('Meeting notes');
+  await expect(editor.locator('table')).toBeVisible();
+  await expect(editor.locator('ul[data-type="taskList"] li')).toHaveCount(2);
+  await expect(editor).toContainText('[Picture not imported: whiteboard.png]');
+  await expect(page.locator('.side-link', { hasText: 'important' })).toBeVisible();
+  // Opening an imported note is not an edit: it keeps its date from Joplin.
+  await page.waitForTimeout(1000);
+  await expect(page.locator('.note-row', { hasText: 'Meeting notes' }).locator('.note-row-date')).toContainText('2024');
+
+  await page.click('button[aria-label="Settings"]');
+  await page.getByTestId('import-jex').setInputFiles(jex);
+  await expect(page.locator('.dialog [role=status]')).toContainText('0 new notes in 0 new folders');
+  await expect(page.getByText('4 notes imported before will be left as they are.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Import 0 notes' })).toBeDisabled();
+  await context.close();
+});
+
+test('a Joplin Markdown export folder can be imported too', async ({ browser }) => {
+  const { page, context } = await newDevice(browser);
+  const root = join(mkdtempSync(join(tmpdir(), 'joplin-md-')), 'joplin-export');
+  mkdirSync(join(root, 'Recipes', '_resources'), { recursive: true });
+  writeFileSync(join(root, 'Recipes', 'Pancakes.md'), '---\ntitle: Pancakes\ntags:\n  - breakfast\n---\n\n# Pancakes\n\n- [ ] Eggs\n- [ ] Flour\n');
+  await page.click('button[aria-label="Settings"]');
+  await page.getByTestId('import-folder').setInputFiles(root);
+  await expect(page.locator('.dialog [role=status]')).toContainText('1 new note in 1 new folder, with 1 tag');
+  await page.getByRole('button', { name: 'Import 1 note' }).click();
+  await expect(page.locator('.dialog [role=status]')).toContainText('Imported 1 note and 1 folder.');
+  await page.click('button[aria-label="Close settings"]');
+  await page.locator('.tree-link', { hasText: 'Recipes' }).click();
+  await expect(page.locator('.note-row', { hasText: 'Pancakes' })).toHaveCount(1);
   await context.close();
 });
 

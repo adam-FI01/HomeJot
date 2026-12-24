@@ -28,6 +28,7 @@ HomeJot is a notes app in the spirit of Apple Notes that you run yourself, on a 
 - **Light, dark, or follow your device.** On phone, tablet, laptop and big screens.
 - **Undo a delete.** Deleted notes wait 30 days in Recently deleted.
 - **Backed up every night.** HomeJot keeps a copy of your notes from each of the last 7 nights.
+- **Bring your notes from Joplin.** Import a Joplin export from Settings, notebooks, tags and dates included. See [Moving from Joplin](#moving-from-joplin).
 
 ## See it in action
 
@@ -81,12 +82,37 @@ docker compose pull && docker compose up -d
 
 Every night HomeJot saves a copy of your notes in `data/backups` and keeps the last 7. To bring one back, see [restoring a backup](docs/raspberry-pi.md#backups).
 
+## Moving from Joplin
+
+1. In the Joplin desktop app, choose **File › Export all › JEX - Joplin Export File** and save the file. If you use
+   Joplin's end-to-end encryption, let Joplin finish decrypting everything first, or those notes are left out.
+2. In HomeJot, open **Settings › Import from Joplin** and choose that `.jex` file.
+3. HomeJot shows what will come across: how many notes and folders are new, how many tags, and which notes won't come
+   across exactly and why. Nothing is saved yet. Press **Import**.
+
+What comes across:
+
+- Notebooks and sub-notebooks become folders, at any depth. Notes outside any notebook go into Notes.
+- Tags become hashtags on the last line of each note (`home ideas` becomes `#home-ideas`).
+- Checklists, headings, bold, italic, strikethrough, links, code, quotes and tables.
+- Created and updated dates. Links between notes point at the imported notes.
+- Pictures and attachments show as a placeholder such as *[Picture not imported: photo.png]*, because HomeJot can't
+  store attachments yet.
+- Left out, and listed in the preview: notes in Joplin's trash, conflict copies, and encrypted notes.
+
+You can import again at any time, for example after a few more weeks of using Joplin alongside HomeJot: notes that were
+imported before are left as they are, and only new ones are added. A note changed in Joplin after it was imported is
+not updated.
+
+A Markdown export (**File › Export all › MD - Markdown** or **MD - Markdown + Front Matter**) works too: choose
+**Choose Markdown folder** and pick the exported folder. JEX keeps more, so use it when you can.
+
 ## Roadmap
 
 - [x] Web app and server: folders, rich text, colors, hashtags, quick view, search, backups
 - [ ] First release
 - [ ] Desktop apps for Mac, Windows and Linux
-- [ ] Import from Joplin
+- [x] Import from Joplin
 
 ## For developers
 
